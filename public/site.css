@@ -28,7 +28,8 @@ body { margin: 0; }
 .mast-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 22px; }
 .mast-nav a { color: #e7f4ff; font-size: .875rem; font-weight: 650; text-decoration: none; }
 .mast-nav a.mast-home { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid #59728d; border-radius: 7px; }
-.mast-nav a.mast-contact { color: var(--cyan); }
+.mast-nav a.mast-help { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 7px; background: var(--lime); color: #0b1b2b; }
+.mast-nav a.mast-help:hover, .mast-nav a.mast-help:focus-visible { color: #0b1b2b; background: #e9ff77; }
 .mast-nav a:hover, .mast-nav a[aria-current="page"] { color: var(--lime); }
 .hero {
   overflow: hidden;
@@ -142,6 +143,8 @@ button:disabled { opacity: .55; cursor: wait; }
 .review-charges li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 8px 0; }
 .journey-note { padding: 12px; background: #fff5d9; color: #694500; border-radius: 8px; }
 .copy-upi { margin-bottom: 10px; }
+.payment-support { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 18px; padding: 14px; margin-top: 14px; background: #edf6fe; border: 1px solid var(--line); border-radius: 8px; }
+.payment-support p { margin: 4px 0 0; }
 .footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; color: var(--muted); padding-block: 23px; font-size: .86rem; }
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; }
