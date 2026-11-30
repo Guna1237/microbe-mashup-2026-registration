@@ -346,7 +346,7 @@ async function showPayment(token, version) {
           catalog.demo ? 'Simulate a successful payment to preview confirmation.' :
           'Pay on Razorpay, then return here to check the status.') :
           'Contact the organizers to arrange a new payment link.') + '</p>' +
-      (pending ? '<p class="hint">Payment help <a href="tel:+919346544782">+91 93465 44782</a></p>' : '') +
+      (pending ? '<p class="hint">Payment help <a href="tel:+919346544782">+91 93465 44782</a> · <a href="https://forms.gle/JS9jPvETXFx4rGE2A" target="_blank" rel="noopener noreferrer">Fill out the support form</a></p>' : '') +
       '<div class="actions"></div>');
     const actions = screen.querySelector('.actions');
     if (order.workshopToken) {
