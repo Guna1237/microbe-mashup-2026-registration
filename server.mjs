@@ -353,12 +353,10 @@ function submitReceipt(order, utr, proof) {
     }
     const previous = get('SELECT submitted_at FROM payment_proofs WHERE ref=?', order.ref);
     const submittedAt = Math.max(Date.now(), (previous?.submitted_at || 0) + 1);
-    if (utr) {
-      const used = get('SELECT ref FROM manual_receipts WHERE utr=?', utr);
-      if (used && used.ref !== order.ref) throw new InputError('This transaction reference is already in use. Check it or contact the organizers.');
-      run(`INSERT INTO manual_receipts(ref, utr, submitted_at) VALUES(?,?,?)
-        ON CONFLICT(ref) DO UPDATE SET utr=excluded.utr, submitted_at=excluded.submitted_at`, order.ref, utr, submittedAt);
-    }
+    const used = get('SELECT ref FROM manual_receipts WHERE utr=?', utr);
+    if (used && used.ref !== order.ref) throw new InputError('This transaction reference is already in use. Check it or contact the organizers.');
+    run(`INSERT INTO manual_receipts(ref, utr, submitted_at) VALUES(?,?,?)
+      ON CONFLICT(ref) DO UPDATE SET utr=excluded.utr, submitted_at=excluded.submitted_at`, order.ref, utr, submittedAt);
     run(`INSERT INTO payment_proofs(ref,mime,image,submitted_at) VALUES(?,?,?,?)
       ON CONFLICT(ref) DO UPDATE SET mime=excluded.mime,image=excluded.image,submitted_at=excluded.submitted_at`,
       order.ref, proof.mime, proof.image, submittedAt);
@@ -809,7 +807,7 @@ function queuePaymentAccess(order, person) {
   const window = Math.floor(Date.now() / (15 * 60000));
   return queue(order, 'payment-access-' + person.seq + '-' + window, 'Open your ' + orderLabel(order.product) + ' payment',
     'Open your private payment page to resume payment, submit proof, or check verification status.\n' +
-    'Payment status: ' + statusUrl(order) + '\n\nIf you already paid, use your original payment screenshot.', person);
+    'Payment status: ' + statusUrl(order) + '\n\nIf you already paid, use your original UPI reference and payment screenshot.', person);
 }
 
 function remindPayment(ref, user) {
@@ -1002,7 +1000,7 @@ const server = createServer({ requestTimeout: 25000, headersTimeout: 10000 }, as
     if (manual && pathname === '/api/payment/reference' && method === 'POST') {
       const order = authorizedOrder(req);
       const body = await read(req, proofLimit * 4 / 3 + 1024);
-      submitReceipt(order, body.utr ? normalizeUtr(body.utr) : null, readProof(body.screenshot));
+      submitReceipt(order, normalizeUtr(body.utr), readProof(body.screenshot));
       return json(res, 200, summary(authorizedOrder(req)));
     }
     if (demo && !manual && pathname === '/api/demo/settle' && method === 'POST') {

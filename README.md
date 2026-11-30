@@ -4,21 +4,21 @@ Two forms on one website for the 11–12 December 2026 student summit hosted by 
 
 - **Basic Registration** is mandatory. Individuals pay ₹800. Groups of four pay ₹720 per person (₹2,880 total). One leader submits the group details and pays once. After verification, every member receives their own `MMSHP-###` ID and private booking link.
 - **Events & Workshops** verifies the attendee’s private link and their own Registration ID. Quiz and Microbe Mayhem use three-person teams. In Debate, each partner chooses FOR or AGAINST and enters the other partner’s verified Registration ID. Both sides must be opposite. Quiz and Mayhem team leaders list their teammates’ IDs, and teammates enter the leader’s ID. Each attendee pays for their own booking. Selected activities share one checkout, with duplicate activity bookings prevented.
-- **Payments** use organizer-verified UPI by default. Attendees upload a screenshot for review. Organizers approve after matching the settled payment against the receiving account. Razorpay is available as an optional alternative.
+- **Payments** use organizer-verified UPI by default. Attendees submit a UPI reference and screenshot for review. Organizers approve after matching the settled payment against the receiving account. Razorpay is available as an optional alternative.
 - **Email** uses Brevo with a persistent queue. The payment page shows submission, verification and correction status. After verification, each Basic Registration participant gets their own ID and booking link by email. The Events & Workshops confirmation includes the configured WhatsApp invite after activity payment verification. Verified participants can request their link again. `MAIL_NOTICES=all` can send verified activity confirmations without a WhatsApp invite.
 
 Set `BROCHURE_FILE` to the absolute path of the official Summit Brochure on the host. Local setups can place it at `public/summit-brochure.pdf`. The brochure page displays an availability message until a PDF is available.
 
 ## Preview
 
-Install Node.js 24 or later. Copy `.env.example` to `.env` and run `npm start`. Open `http://127.0.0.1:8108` and upload a sample screenshot. Sign into `http://127.0.0.1:8108/admin` with the username `organizer` and preview passphrase `mashup-local-preview-only`. Demo mail is written to `demo-data/outbox.jsonl`. Demo mode binds to loopback and uses a different database from production. Production requires a separate staff file.
+Install Node.js 24 or later. Copy `.env.example` to `.env` and run `npm start`. Open `http://127.0.0.1:8108` and enter a sample UPI reference and upload a sample screenshot. Sign into `http://127.0.0.1:8108/admin` with the username `organizer` and preview passphrase `mashup-local-preview-only`. Demo mail is written to `demo-data/outbox.jsonl`. Demo mode binds to loopback and uses a different database from production. Production requires a separate staff file.
 
 Run `npm test` to exercise 525 synthetic registrations, individual and group pricing, individual ID delivery and booking access, staff permissions, payment verification, check-in, and SQLite backup and restore. Tests use temporary data and either pause email or send it to a local outbox.
 
 ## Manual UPI payment and verification
 
 1. Use `PAYMENT_MODE=manual`. Before publishing, set `MANUAL_UPI_ID` and `MANUAL_PAYEE` to the organizer's verified receiving account details. To display the existing QR, set `MANUAL_QR_FILE` to the absolute path of that account's PNG QR image. Preview uses no real payment details.
-2. The attendee sees the exact amount, pays by UPI, then uploads a payment screenshot (JPG, PNG, or WebP, up to 3 MB). The site blocks exact screenshot reuse across orders. Submitted payments stay pending until an organizer verifies them. Use the recovery link on Basic Registration to email a private payment link to the person who placed the order.
+2. The attendee sees the exact amount, pays by UPI, then submits the UPI reference and payment screenshot (JPG, PNG, or WebP, up to 3 MB). The site blocks duplicate UPI references and exact screenshot reuse across orders. Submitted payments stay pending until an organizer verifies them. Use the recovery link on Basic Registration to email a private payment link to the person who placed the order.
 3. Open **Organizer dashboard → Orders & check-in → Needs payment review**. Open the screenshot and match the payment with the settled credit in the bank or merchant app. In **Verify**, confirm the exact amount matches. Choose **Amount differs** or **Request correction** to display the reason on the attendee’s payment page. Basic approval unlocks Events & Workshops for each participant. Review each combined activity checkout the same way.
 
    The same approval is available on the host if the dashboard is unavailable:
