@@ -142,7 +142,7 @@ button:disabled { opacity: .55; cursor: wait; }
 .review-charges li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 8px 0; }
 .journey-note { padding: 12px; background: #fff5d9; color: #694500; border-radius: 8px; }
 .copy-upi { margin-bottom: 10px; }
-.footer { color: var(--muted); padding-block: 23px; font-size: .86rem; }
+.footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; color: var(--muted); padding-block: 23px; font-size: .86rem; }
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; }
   .mast-inner { flex-wrap: wrap; padding-block: 10px; }

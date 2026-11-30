@@ -345,7 +345,9 @@ async function showPayment(token, version) {
           'Pay the exact amount by UPI, then submit the UPI reference and payment screenshot for verification.') :
           catalog.demo ? 'Simulate a successful payment to preview confirmation.' :
           'Pay on Razorpay, then return here to check the status.') :
-          'Contact the organizers to arrange a new payment link.') + '</p><div class="actions"></div>');
+          'Contact the organizers to arrange a new payment link.') + '</p>' +
+      (pending ? '<p class="hint">Payment help <a href="tel:+919346544782">+91 93465 44782</a></p>' : '') +
+      '<div class="actions"></div>');
     const actions = screen.querySelector('.actions');
     if (order.workshopToken) {
       actions.innerHTML = '<a class="button" href="/activities#access=' + order.workshopToken + '">Book Events &amp; Workshops</a>';

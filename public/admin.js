@@ -355,14 +355,7 @@ function reviewPayment(order, reject, initialReason = '') {
   setMessage('review-error');
   const fields = byId('review-fields');
   const comparison = node('div', undefined, 'payment-comparison');
-  const amount = node('div');
-  amount.append(node('small', 'Expected credit'), node('strong', money.format(order.amount)));
-  comparison.append(amount);
-  if (order.utr) {
-    const reference = node('div');
-    reference.append(node('small', 'Previously submitted UPI reference'), paymentReference(order.utr));
-    comparison.append(reference);
-  }
+  comparison.append(node('small', 'Expected bank credit'), node('strong', money.format(order.amount)));
   const selections = order.selections?.length ? node('p', order.selections.map(({ name }) => name).join(', '), 'hint') : null;
   fields.replaceChildren(comparison);
   if (order.hasProof) {
