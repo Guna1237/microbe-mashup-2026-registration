@@ -7,20 +7,21 @@ import { rosterWorkbook } from './roster-xlsx.mjs';
 export const previewPassword = 'mashup-local-preview-only';
 const deriveKey = promisify(scrypt);
 export const rejectionReasons = {
-  'not-found': 'The organizers could not find this payment. Double-check the transaction reference.',
+  'not-found': 'The organizers could not find this payment. Check your UPI history and upload the screenshot for the correct payment.',
   'wrong-amount': 'The amount received did not match the order total. Contact the organizers before sending another payment.',
   'wrong-account': 'The organizers could not match this payment to the event account. Contact the organizers before paying again.',
 };
 
 const joins = `
   LEFT JOIN manual_receipts r ON r.ref=o.ref
+  LEFT JOIN payment_proofs p ON p.ref=o.ref
   LEFT JOIN check_ins c ON c.attendee=a.seq
   LEFT JOIN payment_reviews v ON v.ref=o.ref`;
 const listSql = ' FROM orders o JOIN attendees a ON a.seq=o.owner' + joins;
 const checkInSql = ' FROM orders o JOIN summit_roster s ON s.ref=o.ref JOIN attendees a ON a.seq=s.attendee' + joins;
 const selectSql = `SELECT o.ref, o.product, o.state, o.amount, o.paid_at, a.seq, a.created,
-  a.email, a.details, r.utr, r.submitted_at, c.checked_in_at, v.reason,
-  EXISTS (SELECT 1 FROM payment_proofs p WHERE p.ref=o.ref) AS has_proof`;
+  a.email, a.details, r.utr, COALESCE(p.submitted_at,r.submitted_at) AS submitted_at, c.checked_in_at, v.reason,
+  p.ref IS NOT NULL AS has_proof`;
 
 export function installAdminSchema(db) {
   db.exec(`
@@ -164,7 +165,7 @@ export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allo
     const source = roster ? checkInSql : listSql;
     const total = get('SELECT COUNT(*) AS count ' + source + where, ...params).count;
     const rows = all(selectSql + source + where +
-      ' ORDER BY COALESCE(r.submitted_at,a.created) DESC,o.ref,a.seq LIMIT ? OFFSET ?', ...params, limit, (page - 1) * limit);
+      ' ORDER BY COALESCE(p.submitted_at,r.submitted_at,a.created) DESC,o.ref,a.seq LIMIT ? OFFSET ?', ...params, limit, (page - 1) * limit);
     const results = rows.map((row) => {
       if (!checkin && !roster) {
         const result = mapRow(row);
@@ -178,20 +179,21 @@ export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allo
   }
 
   function reject(body, actor) {
-    if (!manual || typeof body.ref !== 'string' || typeof body.utr !== 'string' ||
+    if (!manual || typeof body.ref !== 'string' ||
         !Object.hasOwn(rejectionReasons, body.reason)) throw new InputError('Select a payment review reason.');
     return atomic(() => {
-      const order = get(`SELECT o.*, r.utr, r.submitted_at FROM orders o
-        JOIN manual_receipts r ON r.ref=o.ref WHERE o.ref=?`, body.ref);
-      if (!order || order.state !== 'pending' || order.link_id || order.utr !== body.utr ||
+      const order = get(`SELECT o.*, r.utr, p.ref AS proof_ref, COALESCE(p.submitted_at,r.submitted_at) AS submitted_at
+        FROM orders o LEFT JOIN manual_receipts r ON r.ref=o.ref LEFT JOIN payment_proofs p ON p.ref=o.ref WHERE o.ref=?`, body.ref);
+      if (!order || order.state !== 'pending' || order.link_id || (!order.proof_ref && !order.utr) ||
+          (body.utr !== undefined && body.utr !== order.utr) ||
           (body.submittedAt !== undefined && order.submitted_at !== body.submittedAt)) {
-        throw new InputError('This payment reference changed. Refresh the queue before reviewing it.');
+        throw new InputError('This payment evidence changed. Refresh the queue before reviewing it.');
       }
       run('DELETE FROM payment_proofs WHERE ref=?', body.ref);
       run('DELETE FROM manual_receipts WHERE ref=?', body.ref);
       run(`INSERT INTO payment_reviews(ref,reason) VALUES(?,?) ON CONFLICT(ref) DO UPDATE SET reason=excluded.reason`,
         body.ref, body.reason);
-      audit('payment-rejected', body.ref, body.utr + ' · ' + body.reason, actor);
+      audit('payment-rejected', body.ref, body.reason, actor);
       return { message: 'Correction requested. The reason is visible on the attendee’s payment page.' };
     });
   }

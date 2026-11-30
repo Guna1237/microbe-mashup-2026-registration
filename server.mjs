@@ -186,6 +186,18 @@ if (db.prepare('PRAGMA foreign_key_list(payment_proofs)').get().table === 'manua
     throw error;
   }
 }
+if (!db.prepare('PRAGMA table_info(payment_proofs)').all().some(({ name }) => name === 'submitted_at')) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (!db.prepare('PRAGMA table_info(payment_proofs)').all().some(({ name }) => name === 'submitted_at')) {
+      db.exec('ALTER TABLE payment_proofs ADD COLUMN submitted_at INTEGER');
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
 installAdminSchema(db);
 db.exec(`DELETE FROM mail WHERE sent IS NULL AND
   (id LIKE '%/received' OR id LIKE '%/correction-%'
@@ -335,39 +347,45 @@ function readProof(value) {
 function submitReceipt(order, utr, proof) {
   atomic(() => {
     const current = get('SELECT state, link_id FROM orders WHERE ref=?', order.ref);
-    if (current.state !== 'pending' || current.link_id) throw new InputError('This payment cannot accept a new reference.');
-    const used = get('SELECT ref FROM manual_receipts WHERE utr=?', utr);
-    if (used && used.ref !== order.ref) throw new InputError('This transaction reference is already in use. Check it or contact the organizers.');
-    run(`INSERT INTO manual_receipts(ref, utr, submitted_at) VALUES(?,?,?)
-      ON CONFLICT(ref) DO UPDATE SET utr=excluded.utr, submitted_at=excluded.submitted_at`, order.ref, utr, Date.now());
-    run(`INSERT INTO payment_proofs(ref,mime,image) VALUES(?,?,?)
-      ON CONFLICT(ref) DO UPDATE SET mime=excluded.mime,image=excluded.image`, order.ref, proof.mime, proof.image);
+    if (current.state !== 'pending' || current.link_id) throw new InputError('This payment cannot accept a new screenshot.');
+    if (get('SELECT 1 FROM payment_proofs WHERE ref<>? AND length(image)=? AND image=?', order.ref, proof.image.length, proof.image)) {
+      throw new InputError('This screenshot is already attached to another order. Contact the organizers if both orders share one payment.');
+    }
+    const previous = get('SELECT submitted_at FROM payment_proofs WHERE ref=?', order.ref);
+    const submittedAt = Math.max(Date.now(), (previous?.submitted_at || 0) + 1);
+    if (utr) {
+      const used = get('SELECT ref FROM manual_receipts WHERE utr=?', utr);
+      if (used && used.ref !== order.ref) throw new InputError('This transaction reference is already in use. Check it or contact the organizers.');
+      run(`INSERT INTO manual_receipts(ref, utr, submitted_at) VALUES(?,?,?)
+        ON CONFLICT(ref) DO UPDATE SET utr=excluded.utr, submitted_at=excluded.submitted_at`, order.ref, utr, submittedAt);
+    }
+    run(`INSERT INTO payment_proofs(ref,mime,image,submitted_at) VALUES(?,?,?,?)
+      ON CONFLICT(ref) DO UPDATE SET mime=excluded.mime,image=excluded.image,submitted_at=excluded.submitted_at`,
+      order.ref, proof.mime, proof.image, submittedAt);
     run('DELETE FROM payment_reviews WHERE ref=?', order.ref);
   });
 }
 
 function verifyManual(ref, rawUtr, rawAmount, actor, submittedAt) {
   const amount = Number(rawAmount);
-  const utr = normalizeUtr(rawUtr);
+  const utr = rawUtr ? normalizeUtr(rawUtr) : null;
   if (!Number.isSafeInteger(amount) || amount < 1) throw new InputError('Enter the whole-rupee amount received.');
   return atomic(() => {
-    const order = get(`SELECT o.*, r.utr, r.submitted_at,
-      EXISTS (SELECT 1 FROM payment_proofs p WHERE p.ref=o.ref) AS has_proof
-      FROM orders o LEFT JOIN manual_receipts r ON r.ref=o.ref WHERE o.ref=?`, ref);
-    const needsReference = order?.has_proof && order.utr === null;
-    if (!order || order.link_id || (!needsReference && order.utr !== utr) || order.amount !== amount * 100 ||
-        (submittedAt !== undefined && order.submitted_at !== submittedAt)) {
-      throw new InputError('Order reference, submitted UPI reference, or exact amount did not match.');
+    const order = get(`SELECT o.*, r.utr, p.ref AS proof_ref, COALESCE(p.submitted_at,r.submitted_at) AS submitted_at
+      FROM orders o LEFT JOIN manual_receipts r ON r.ref=o.ref LEFT JOIN payment_proofs p ON p.ref=o.ref WHERE o.ref=?`, ref);
+    if (!order || order.link_id || (!order.proof_ref && !order.utr) || (utr && order.utr && order.utr !== utr) ||
+        order.amount !== amount * 100 || (submittedAt !== undefined && order.submitted_at !== submittedAt)) {
+      throw new InputError('The payment evidence or exact amount did not match. Refresh the order before reviewing it.');
     }
     if (order.state === 'paid') return 'Payment was already verified.';
     if (order.state !== 'pending') throw new InputError('This order cannot be verified.');
-    if (needsReference) {
+    if (utr && !order.utr) {
       const used = get('SELECT 1 FROM manual_receipts WHERE utr=?', utr);
       if (used) throw new InputError('This UPI reference is already recorded for another payment.');
       run('INSERT INTO manual_receipts(ref, utr, submitted_at) VALUES(?,?,?)', ref, utr, Date.now());
     }
     recordConfirmation(order);
-    audit('payment-verified', order.ref, utr + ' · INR ' + amount, actor);
+    audit('payment-verified', order.ref, 'INR ' + amount, actor);
     return order.product === 'summit' || activityConfirmationEmail
       ? 'Payment verified. The confirmation email has been queued.'
       : 'Payment verified. The activity booking status has been updated.';
@@ -655,7 +673,8 @@ if (process.argv[2] === 'import-paid') {
 
 if (process.argv[2] === 'verify-payment') {
   if (!manual) throw new Error('Manual verification requires PAYMENT_MODE=manual.');
-  console.log(verifyManual(process.argv[3], process.argv[4], process.argv[5]));
+  const [, , , ref, first, second] = process.argv;
+  console.log(verifyManual(ref, second === undefined ? null : first, second ?? first));
   process.exit(0);
 }
 
@@ -790,7 +809,7 @@ function queuePaymentAccess(order, person) {
   const window = Math.floor(Date.now() / (15 * 60000));
   return queue(order, 'payment-access-' + person.seq + '-' + window, 'Open your ' + orderLabel(order.product) + ' payment',
     'Open your private payment page to resume payment, submit proof, or check verification status.\n' +
-    'Payment status: ' + statusUrl(order) + '\n\nIf you already paid, use your original UPI reference and screenshot.', person);
+    'Payment status: ' + statusUrl(order) + '\n\nIf you already paid, use your original payment screenshot.', person);
 }
 
 function remindPayment(ref, user) {
@@ -983,7 +1002,7 @@ const server = createServer({ requestTimeout: 25000, headersTimeout: 10000 }, as
     if (manual && pathname === '/api/payment/reference' && method === 'POST') {
       const order = authorizedOrder(req);
       const body = await read(req, proofLimit * 4 / 3 + 1024);
-      submitReceipt(order, normalizeUtr(body.utr), readProof(body.screenshot));
+      submitReceipt(order, body.utr ? normalizeUtr(body.utr) : null, readProof(body.screenshot));
       return json(res, 200, summary(authorizedOrder(req)));
     }
     if (demo && !manual && pathname === '/api/demo/settle' && method === 'POST') {

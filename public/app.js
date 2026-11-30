@@ -327,7 +327,7 @@ async function showPayment(token, version) {
     const awaiting = pending && order.manual && (order.utr || order.hasPaymentProof);
     const activityNames = [...catalog.events, ...catalog.workshops]
       .filter((item) => order.items.includes(item.id)).map(({ name }) => name);
-    show(title(paid ? 'Payment confirmed' : order.reviewMessage ? 'Payment reference needs attention' : awaiting || (pending && order.product === 'summit' && order.manual) ? 'Registration received' :
+    show(title(paid ? 'Payment confirmed' : order.reviewMessage ? 'Payment proof needs attention' : awaiting || (pending && order.product === 'summit' && order.manual) ? 'Registration received' :
       pending ? 'Complete your payment' : 'Payment link ' + order.state) +
       '<p class="intro">' + order.label + ' · ' + money(order.amount) + '</p>' +
       (order.partySize > 1 ? '<p class="hint">' + order.partySize + ' participants covered by this payment.</p>' : '') +
@@ -337,12 +337,12 @@ async function showPayment(token, version) {
       '<p>' + (paid ? (order.product === 'summit'
         ? (order.partySize > 1 ? 'Each group member receives their own Registration ID and booking link by email.' : 'Keep your Registration ID to book Events & Workshops and check in at the summit.')
         : 'Your activity bookings are confirmed.') :
-        pending ? (order.manual ? (order.reviewMessage ? (order.paymentDetails ? 'Check your UPI history. If you already paid, submit the correct reference and screenshot. If no debit went through, you can resume payment below.' :
+        pending ? (order.manual ? (order.reviewMessage ? (order.paymentDetails ? 'Check your UPI history. If you already paid, submit the correct screenshot. If no debit went through, you can resume payment below.' :
             'Check the note from the organizers and review your payment details.') :
           awaiting ? (order.product === 'summit' || catalog.activityConfirmationEmail ?
             'Payment verification pending. Bookmark this page to check your status. We’ll email you after verification.' :
             'Payment verification pending. Bookmark this page to check your status.') :
-          'Pay the exact amount by UPI, then submit the transaction reference and screenshot for verification.') :
+          'Pay the exact amount by UPI, then upload the payment screenshot for verification.') :
           catalog.demo ? 'Simulate a successful payment to preview confirmation.' :
           'Pay on Razorpay, then return here to check the status.') :
           'Contact the organizers to arrange a new payment link.') + '</p><div class="actions"></div>');
@@ -414,12 +414,9 @@ function showManualPayment(order, actions, token, version, render) {
     <p id="manual-payee" hidden></p>
     <p class="hint" id="manual-order"></p>
     <form id="reference-form">
-      <label class="field"><span>UPI transaction reference / UTR</span>
-        <input name="utr" required maxlength="30" autocomplete="off" spellcheck="false">
-      </label>
       <label class="field"><span>Payment screenshot</span>
         <input name="screenshot" type="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="proof-help">
-        <small id="proof-help">JPG, PNG or WebP, up to 3 MB. Show the paid amount and UPI reference.</small>
+        <small id="proof-help">JPG, PNG or WebP, up to 3 MB. Show the paid amount and recipient.</small>
       </label>
       <div class="actions"><button type="submit"></button></div>
     </form>`;
@@ -465,9 +462,8 @@ function showManualPayment(order, actions, token, version, render) {
   }
   panel.querySelector('#manual-order').textContent = 'Order reference ' + order.orderReference;
   const form = panel.querySelector('form');
-  form.elements.utr.value = order.utr || '';
   const button = form.querySelector('button');
-  button.textContent = order.utr ? 'Update payment proof' : 'Submit for verification';
+  button.textContent = order.utr || order.hasPaymentProof ? 'Update payment screenshot' : 'Submit for verification';
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     button.disabled = true;
@@ -480,7 +476,7 @@ function showManualPayment(order, actions, token, version, render) {
         reader.addEventListener('error', () => reject(new Error('Could not read the screenshot. Choose the file again.')), { once: true });
         reader.readAsDataURL(file);
       });
-      const data = await api('payment/reference', { method: 'POST', token, body: { utr: form.elements.utr.value, screenshot } });
+      const data = await api('payment/reference', { method: 'POST', token, body: { screenshot } });
       if (version === generation) {
         render(data);
         message('Payment proof received. Verification pending.');

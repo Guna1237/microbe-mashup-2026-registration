@@ -16,6 +16,7 @@ import { registrationEmail } from '../mail-template.mjs';
 const origin = 'https://register.example.test';
 const alias = 'https://example.test';
 const screenshot = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aeykAAAAASUVORK5CYII=';
+const distinctScreenshot = (tag) => Buffer.concat([Buffer.from(screenshot, 'base64'), Buffer.from(tag)]).toString('base64');
 const node = process.execPath;
 const attendee = {
   name: 'Test Attendee', phone: '9876543210', batch: 'bds24', state: 'Telangana',
@@ -267,8 +268,17 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
     const workshop = (await ws('activities', 200, { items: ['ipc'], registrationId: paid.participantId })).data;
     const workshopStatus = api(base, { token: workshop.token });
     await workshopStatus('payment/reference', 400, { utr: '111122223334', screenshot });
-    const workshopReceipt = (await workshopStatus('payment/reference', 200, { utr: '111122223335', screenshot })).data;
-    await finance('admin/verify', 200, { ref: workshopReceipt.orderReference, utr: workshopReceipt.utr, amount: 2500, matched: true });
+    const workshopImage = distinctScreenshot('workshop');
+    const workshopReceipt = (await workshopStatus('payment/reference', 200, { screenshot: workshopImage })).data;
+    assert.equal(workshopReceipt.utr, null);
+    assert.equal(workshopReceipt.state, 'pending');
+    const reviewRow = (await finance('admin/orders?view=review', 200)).data.rows.find(row => row.ref === workshopReceipt.orderReference);
+    assert.ok(reviewRow.submittedAt);
+    const reviewData = { ref: reviewRow.ref, amount: 2500, matched: true, submittedAt: reviewRow.submittedAt };
+    await finance('admin/verify', 400, { ...reviewData, submittedAt: reviewRow.submittedAt - 1 });
+    await finance('admin/reject', 200, { ref: reviewRow.ref, submittedAt: reviewRow.submittedAt, reason: 'not-found' });
+    await workshopStatus('payment/reference', 200, { screenshot: workshopImage });
+    await finance('admin/verify', 200, { ref: workshopReceipt.orderReference, amount: 2500, matched: true });
 
     const audit = (await owner('admin/audit', 200)).data.entries;
     assert.ok(audit.some((entry) => entry.action === 'payment-verified' && entry.actor === 'reviewer'));
@@ -340,7 +350,7 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
     assert.equal(review.hasProof, true);
     assert.equal(review.utr, null);
     await verified('admin/verify', 400, { ...imported, utr: '111122223334', amount: 800, matched: true });
-    await verified('admin/verify', 200, { ...imported, utr: '333322221111', amount: 800, matched: true, submittedAt: null });
+    await verified('admin/verify', 200, { ...imported, amount: 800, matched: true, submittedAt: null });
     await frontDesk('admin/logout', 200, {});
     await frontDesk('admin/orders', 401);
   } finally {
@@ -437,7 +447,7 @@ test('group passes issue individual IDs and activity checkout uses the correct i
       const { data: registration } = await guest('register', 200, details);
       const payment = call(registration.token);
       if (utr) {
-        const { data: receipt } = await payment('payment/reference', 200, { utr, screenshot });
+        const { data: receipt } = await payment('payment/reference', 200, { utr, screenshot: distinctScreenshot(prefix) });
         await owner('admin/verify', 200, { ref: receipt.orderReference, utr, amount: 800, matched: true });
         const { data: verified } = await payment('payment', 200);
         return { id: verified.participantId, token: verified.workshopToken };
@@ -496,9 +506,9 @@ test('group passes issue individual IDs and activity checkout uses the correct i
       teams: { quiz: { role: 'member', leaderId: person.id } } });
     await call(person.token)('activities', 400, { registrationId: person.id, items: ['ipc', 'beyond'] });
     const paidActivities = call(result.token);
-    const activityReceipt = (await paidActivities('payment/reference', 200, { utr: '888888444444', screenshot })).data;
+    const activityReceipt = (await paidActivities('payment/reference', 200, { screenshot: distinctScreenshot('paid-activities') })).data;
     assert.equal(activityReceipt.amount, 2750);
-    await owner('admin/verify', 200, { ref: activityReceipt.orderReference, utr: activityReceipt.utr, amount: 2750, matched: true });
+    await owner('admin/verify', 200, { ref: activityReceipt.orderReference, amount: 2750, matched: true });
     const checkin = (await owner('admin/orders?view=check-in&q=' + priorId, 200)).data.rows;
     assert.equal(checkin[0].attendeeId, member.id);
     await owner('admin/check-in', 200, { ref: receipt.orderReference, attendeeId: priorId, checkedIn: true });

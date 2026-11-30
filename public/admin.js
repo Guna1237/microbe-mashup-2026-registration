@@ -183,7 +183,7 @@ function renderOrder(order) {
   const controls = node('div', undefined, 'actions');
   if (!paid && (order.utr || order.hasProof) && order.state === 'pending') {
     controls.append(action('Verify', () => reviewPayment(order, false), true));
-    if (order.utr) controls.append(action('Request correction', () => reviewPayment(order, true)));
+    controls.append(action('Request correction', () => reviewPayment(order, true)));
   } else if (paid && order.product === 'summit' && staffRole !== 'payments') {
     controls.append(action(order.checkedInAt ? 'Undo check-in' : 'Check in', async () => {
       if (order.checkedInAt && !confirm('Undo check-in for ' + order.attendeeId + '?')) return;
@@ -357,20 +357,12 @@ function reviewPayment(order, reject, initialReason = '') {
   const comparison = node('div', undefined, 'payment-comparison');
   const amount = node('div');
   amount.append(node('small', 'Expected credit'), node('strong', money.format(order.amount)));
-  const reference = node('div');
-  if (order.utr) reference.append(node('small', 'UPI transaction reference'), paymentReference(order.utr));
-  else {
-    const label = node('label', 'UPI reference from the bank statement', 'field');
-    const input = node('input');
-    input.name = 'bankReference';
-    input.required = true;
-    input.minLength = 8;
-    input.maxLength = 30;
-    input.autocomplete = 'off';
-    label.append(input);
-    reference.append(label);
+  comparison.append(amount);
+  if (order.utr) {
+    const reference = node('div');
+    reference.append(node('small', 'Previously submitted UPI reference'), paymentReference(order.utr));
+    comparison.append(reference);
   }
-  comparison.append(amount, reference);
   const selections = order.selections?.length ? node('p', order.selections.map(({ name }) => name).join(', '), 'hint') : null;
   fields.replaceChildren(comparison);
   if (order.hasProof) {
@@ -406,11 +398,11 @@ function reviewPayment(order, reject, initialReason = '') {
     box.type = 'checkbox';
     box.name = 'matched';
     box.required = true;
-    confirmation.append(box, node('span', 'I found this exact UPI reference and a settled credit of ' + money.format(order.amount) + ' in the receiving account.'));
+    confirmation.append(box, node('span', 'I matched this payment to a settled credit of ' + money.format(order.amount) + ' in the receiving account.'));
     const correction = action('Amount differs', () => reviewPayment(order, true, 'wrong-amount'));
     correction.classList.add('payment-difference');
     fields.append(confirmation);
-    if (order.utr) fields.append(correction);
+    fields.append(correction);
   }
   if (!review.open) review.showModal();
   if (reject) fields.querySelector('select').focus();
@@ -461,7 +453,7 @@ byId('review-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const { order, reject } = paymentAction;
-  const body = { ref: order.ref, utr: order.utr || form.elements.bankReference?.value, submittedAt: order.submittedAt };
+  const body = { ref: order.ref, submittedAt: order.submittedAt };
   if (reject) body.reason = form.elements.reason.value;
   else { body.amount = order.amount; body.matched = form.elements.matched.checked; }
   withButton(byId('review-submit'), async () => {
