@@ -260,7 +260,7 @@ const orderLabel = (product) => product === 'summit' ? 'Basic Registration'
 const statusUrl = (order) => publicUrl + '/#payment=' + order.token;
 const invitation = (person) => publicUrl + '/activities#access=' + person.invite;
 function queue(order, template, subject, body, person = attendee(order.owner)) {
-  run('INSERT OR IGNORE INTO mail (id,recipient,subject,body) VALUES (?,?,?,?)',
+  return run('INSERT OR IGNORE INTO mail (id,recipient,subject,body) VALUES (?,?,?,?)',
     order.ref + '/' + template, person.email, "Microbe Mashup ’26 | " + subject,
     'Hello ' + JSON.parse(person.details).name + ',\n\n' + body +
       '\n\nTeam Microbe Mashup ’26\nMamata Academy of Medical Sciences');
@@ -786,6 +786,27 @@ function sendActivityAccess(body) {
     'Registration ID: ' + id + '\n\nOpen your personal booking link: ' + invitation(person), person);
 }
 
+function queuePaymentAccess(order, person) {
+  const window = Math.floor(Date.now() / (15 * 60000));
+  return queue(order, 'payment-access-' + person.seq + '-' + window, 'Open your ' + orderLabel(order.product) + ' payment',
+    'Open your private payment page to resume payment, submit proof, or check verification status.\n' +
+    'Payment status: ' + statusUrl(order) + '\n\nIf you already paid, use your original UPI reference and screenshot.', person);
+}
+
+function remindPayment(ref, user) {
+  return atomic(() => {
+    if (!manual || mailPaused) throw new InputError('Payment email is currently paused or unavailable.');
+    const order = get(`SELECT o.* FROM orders o WHERE o.ref=? AND o.state='pending' AND o.link_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM manual_receipts r WHERE r.ref=o.ref)
+      AND NOT EXISTS (SELECT 1 FROM payment_proofs p WHERE p.ref=o.ref)
+      AND NOT EXISTS (SELECT 1 FROM payment_reviews v WHERE v.ref=o.ref AND v.reason<>'not-found')`, ref);
+    if (!order) throw new InputError('This order is no longer awaiting payment proof.');
+    if (!queuePaymentAccess(order, attendee(order.owner)).changes) return 'A payment link was already requested recently.';
+    audit('payment-reminder', ref, 'Payment link queued', user);
+    return 'Payment reminder queued.';
+  });
+}
+
 function sendRegistrationAccess(body) {
   const email = emailAddress(body.email);
   const person = get('SELECT * FROM attendees WHERE email=?', email);
@@ -793,9 +814,7 @@ function sendRegistrationAccess(body) {
   const order = basicOrderFor(person.seq);
   const window = Math.floor(Date.now() / (15 * 60000));
   if (order?.state === 'pending' && order.owner === person.seq) {
-    queue(order, 'payment-access-' + person.seq + '-' + window, 'Open your Basic Registration payment',
-      'Open your private payment page to resume payment, submit proof, or check verification status.\n' +
-      'Payment status: ' + statusUrl(order) + '\n\nIf you already paid, use your original UPI reference and screenshot.', person);
+    queuePaymentAccess(order, person);
     return;
   }
   if (order?.state !== 'paid') return;
@@ -884,7 +903,7 @@ function allowRegistration(req) {
 }
 
 const admin = createAdmin({ db, atomic, manual, accounts: staff, demo, clientIp, allowedOrigins, local, json, read, uid,
-  orderLabel, verifyManual, audit, mailPaused, launchHold });
+  orderLabel, verifyManual, remindPayment, audit, mailPaused, launchHold });
 
 const server = createServer({ requestTimeout: 25000, headersTimeout: 10000 }, async (req, res) => {
   for (const [header, value] of Object.entries(headers)) res.setHeader(header, value);

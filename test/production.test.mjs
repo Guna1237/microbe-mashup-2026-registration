@@ -217,6 +217,16 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
     assert.equal((await fetch(base + '/payment-qr', { headers: { authorization: 'Bearer ' + firstToken } })).status, 404);
     assert.equal((await frontDesk('admin/orders?view=all', 200)).data.total, 0);
     const ref = manual.orderReference;
+    const detailsRoute = 'admin/order-details?ref=' + ref;
+    await guest(detailsRoute, 401);
+    await finance(detailsRoute, 403);
+    await frontDesk(detailsRoute, 403);
+    await finance('admin/remind-payment', 403, { ref });
+    const details = (await owner(detailsRoute, 200)).data;
+    assert.equal(details.order.details.phone, attendee.phone);
+    assert.equal(details.order.hasProof, true);
+    assert.equal(details.canRemind, false);
+    assert.ok(!('token' in details.order));
     const proofRoute = 'admin/payment-proof?ref=' + ref;
     await guest(proofRoute, 401);
     await frontDesk(proofRoute, 403);
@@ -373,6 +383,12 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     run(['server.mjs', 'jobs:drain'], env);
     assert.ok(!existsSync(join(root, 'outbox.jsonl')));
     await guest('register/access', 200, { email: four[1].email });
+    const profile = (await owner('admin/order-details?ref=' + pending.orderReference, 200)).data;
+    assert.equal(profile.participants.length, 4);
+    assert.equal(profile.participants[1].email, four[1].email);
+    assert.equal(profile.canRemind, true);
+    const reminder = (await owner('admin/remind-payment', 200, { ref: pending.orderReference })).data;
+    assert.match(reminder.message, /queued/);
     await guest('register/access', 200, { email: four[0].email });
     await guest('register/access', 200, { email: four[0].email });
     run(['server.mjs', 'jobs:drain'], env);
@@ -382,6 +398,7 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     assert.ok(recovery[0].text.includes('/#payment=' + group.token));
     assert.doesNotMatch(recovery[0].text, /MMSHP-/);
     const receipt = (await leaderPayment('payment/reference', 200, { utr: '333333444444', screenshot })).data;
+    await owner('admin/remind-payment', 400, { ref: receipt.orderReference });
     await owner('admin/verify', 200, { ref: receipt.orderReference, utr: receipt.utr, amount: 2880, matched: true });
     run(['server.mjs', 'jobs:drain'], env);
     const messages = readFileSync(join(root, 'outbox.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);

@@ -3,6 +3,7 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
 const time = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 const filters = byId('order-filters');
 const review = byId('review-dialog');
+const detailsDialog = byId('order-detail-dialog');
 let currentTab = 'orders';
 let page = 1;
 let ticket = 0;
@@ -28,7 +29,7 @@ async function withButton(button, handler) {
   try { await handler(); }
   catch (error) {
     if (error.status === 401) showLogin('Your session expired. Sign in again.');
-    else setMessage(review.open ? 'review-error' : 'admin-message', error.message);
+    else setMessage(review.open ? 'review-error' : detailsDialog.open ? 'order-detail-message' : 'admin-message', error.message);
   } finally { button.disabled = false; }
 }
 function setMessage(id, message = '') {
@@ -49,6 +50,7 @@ async function api(path, payload) {
 function showLogin(message = '') {
   ticket++;
   if (review.open) review.close();
+  if (detailsDialog.open) detailsDialog.close();
   byId('loading').hidden = true;
   byId('dashboard').hidden = true;
   for (const id of ['order-list', 'mail-list', 'audit-list', 'activity-summary-list', 'review-fields']) byId(id).replaceChildren();
@@ -188,8 +190,80 @@ function renderOrder(order) {
       await change('check-in', { ref: order.ref, attendeeId: order.attendeeId, checkedIn: !order.checkedInAt });
     }, !order.checkedInAt));
   }
+  if (staffRole === 'owner') controls.append(action('Order details', () => showOrderDetails(order.ref)));
   item.append(person, payment, controls);
   return item;
+}
+
+function detailFields(fields) {
+  const list = node('dl', undefined, 'order-detail-fields');
+  for (const [label, value] of fields) {
+    if (value === undefined || value === null || value === '') continue;
+    list.append(node('dt', label), node('dd', value));
+  }
+  return list;
+}
+
+async function showOrderDetails(ref) {
+  const { order, participants, mail, canRemind } = await api('order-details?ref=' + encodeURIComponent(ref));
+  const body = byId('order-detail-body');
+  byId('order-detail-heading').textContent = order.label + ' · ' + order.attendeeId;
+  setMessage('order-detail-message');
+  const timestamp = (value) => value ? time.format(value) : undefined;
+  const status = order.state === 'paid' ? 'Verified'
+    : order.reason ? 'Correction requested'
+    : order.hasProof || order.utr ? 'Needs payment review'
+    : order.state === 'pending' ? 'Awaiting payment proof' : order.state;
+  body.replaceChildren(detailFields([
+    ['Order reference', order.ref], ['Payment status', status], ['Order amount', money.format(order.amount)],
+    ['UPI reference', order.utr], ['Proof submitted', timestamp(order.submittedAt)], ['Payment verified', timestamp(order.paidAt)],
+    ['Correction reason', order.reason?.replaceAll('-', ' ')],
+  ]));
+  if (order.hasProof) {
+    const link = node('a', 'Open payment screenshot');
+    link.href = '/api/admin/payment-proof?ref=' + encodeURIComponent(ref);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    body.append(link);
+  }
+  if (canRemind) {
+    const actions = node('div', undefined, 'actions');
+    actions.append(action('Email payment link', async () => {
+      if (!confirm('Email a private payment link to ' + order.email + '?')) return;
+      const result = await api('remind-payment', { ref });
+      await showOrderDetails(ref);
+      setMessage('order-detail-message', result.message);
+    }));
+    body.append(actions);
+  }
+  body.append(node('h3', participants.length > 1 ? 'Group participants' : 'Participant'));
+  for (const person of participants.length ? participants : [order]) {
+    const profile = person.details;
+    body.append(node('h4', profile.name + ' · ' + person.attendeeId), detailFields([
+      ['Email', person.email], ['Phone', profile.phone], ['Batch', profile.batch],
+      ['College', profile.college], ['College location', profile.collegeCity], ['City', profile.city],
+      ['State', profile.state], ['PIN code', profile.pincode], ['Meal preference', profile.meal],
+      ['Registered', timestamp(person.createdAt)], ['Checked in', timestamp(person.checkedInAt)],
+      ['Tally submission ID', profile.sourceSubmissionId],
+    ]));
+  }
+  if (order.selections.length) {
+    const list = node('ul');
+    for (const { name, team } of order.selections) {
+      const details = [team?.leaderId && 'Leader ' + team.leaderId, team?.side,
+        team?.memberIds?.length && 'Teammates ' + team.memberIds.join(', ')].filter(Boolean);
+      list.append(node('li', [name, ...details].join(' · ')));
+    }
+    body.append(node('h3', 'Events & Workshops'), list);
+  }
+  body.append(node('h3', 'Order emails'));
+  if (mail.length) {
+    const list = node('ul');
+    for (const entry of mail) list.append(node('li', entry.subject + ' · ' + entry.recipient + ' · ' +
+      (entry.sent ? 'Sent ' + time.format(entry.sent) : entry.error ? 'Needs attention · ' + entry.error : 'Queued')));
+    body.append(list);
+  } else body.append(node('p', 'No emails recorded for this order.', 'hint'));
+  if (!detailsDialog.open) detailsDialog.showModal();
 }
 
 async function refreshView() {
@@ -378,6 +452,10 @@ filters.elements.view.addEventListener('change', () => { activityFilter = undefi
 byId('clear-activity-filter').addEventListener('click', guarded(() => { activityFilter = undefined; page = 1; return refreshView(); }));
 byId('prev').addEventListener('click', guarded(() => { page--; return refreshView(); }));
 byId('next').addEventListener('click', guarded(() => { page++; return refreshView(); }));
+detailsDialog.addEventListener('close', () => {
+  byId('order-detail-body').replaceChildren();
+  setMessage('order-detail-message');
+});
 byId('review-close').addEventListener('click', () => review.close());
 byId('review-form').addEventListener('submit', (event) => {
   event.preventDefault();

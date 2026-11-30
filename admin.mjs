@@ -42,7 +42,7 @@ export function installAdminSchema(db) {
   }
 }
 
-export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allowedOrigins, local, json, read, uid, orderLabel, verifyManual, audit, mailPaused, launchHold }) {
+export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allowedOrigins, local, json, read, uid, orderLabel, verifyManual, remindPayment, audit, mailPaused, launchHold }) {
   const credentials = new Map(accounts.map((account) => [account.user, account]));
   const fakeCredential = { salt: randomBytes(24).toString('hex'), hash: randomBytes(32).toString('hex') };
   const sessions = new Map();
@@ -276,6 +276,25 @@ export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allo
         if (role === 'payments' && !['review', 'paid'].includes(url.searchParams.get('view') || 'review')) return forbidden();
         return json(res, 200, queue(url, role));
       }
+      if (pathname === '/api/admin/order-details') {
+        if (!owner) return forbidden();
+        const ref = url.searchParams.get('ref');
+        const row = get(selectSql + listSql + ' WHERE o.ref=?', ref);
+        if (!row) return json(res, 404, { error: 'Order not found.' });
+        const order = mapRow(row, true);
+        const group = row.product === 'summit' ? all(`SELECT a.seq,a.email,a.details,a.created,c.checked_in_at
+          FROM summit_roster s JOIN attendees a ON a.seq=s.attendee
+          LEFT JOIN check_ins c ON c.attendee=a.seq WHERE s.ref=? ORDER BY a.seq`, ref) : [];
+        const participants = group.map((person) => ({
+          attendeeId: uid(person.seq), email: person.email, details: JSON.parse(person.details),
+          createdAt: person.created, checkedInAt: person.checked_in_at,
+        }));
+        const mail = all(`SELECT recipient,subject,sent,error FROM mail WHERE substr(id,1,?)=? ORDER BY rowid DESC`,
+          ref.length + 1, ref + '/');
+        const canRemind = manual && !mailPaused && order.state === 'pending' && !order.utr && !order.hasProof &&
+          (!order.reason || order.reason === 'not-found');
+        return json(res, 200, { order, participants, mail, canRemind });
+      }
       if (pathname === '/api/admin/payment-proof') {
         if (!mayReview) return forbidden();
         const proof = get('SELECT mime,image FROM payment_proofs WHERE ref=?', url.searchParams.get('ref'));
@@ -336,6 +355,11 @@ export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allo
       }
       if (pathname === '/api/admin/reject') return mayReview ? json(res, 200, reject(body, user)) : forbidden();
       if (pathname === '/api/admin/check-in') return mayCheckIn ? json(res, 200, checkIn(body, user)) : forbidden();
+      if (pathname === '/api/admin/remind-payment') {
+        if (!owner) return forbidden();
+        if (typeof body.ref !== 'string') throw new InputError('Select an order.');
+        return json(res, 200, { message: remindPayment(body.ref, user) });
+      }
       if (pathname === '/api/admin/retry-email') {
         if (!owner) return forbidden();
         if (typeof body.id !== 'string') throw new InputError('Select a queued email.');
