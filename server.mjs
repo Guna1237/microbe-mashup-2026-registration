@@ -587,9 +587,11 @@ function summary(order) {
   const basic = order.product === 'summit';
   const confirmedBasic = basic && order.state === 'paid';
   const utr = manualOrder ? get('SELECT utr FROM manual_receipts WHERE ref=?', order.ref)?.utr ?? null : null;
-  const reviewMessage = manualOrder ? rejectionReasons[get('SELECT reason FROM payment_reviews WHERE ref=?', order.ref)?.reason] || null : null;
+  const reviewReason = manualOrder ? get('SELECT reason FROM payment_reviews WHERE ref=?', order.ref)?.reason : null;
+  const reviewMessage = rejectionReasons[reviewReason] || null;
   const hasPaymentProof = manualOrder && Boolean(get('SELECT 1 FROM payment_proofs WHERE ref=?', order.ref));
-  const payable = !launchHold && manualOrder && order.state === 'pending' && !utr && !hasPaymentProof && !reviewMessage;
+  const payable = !launchHold && manualOrder && order.state === 'pending' && !utr && !hasPaymentProof &&
+    (!reviewReason || reviewReason === 'not-found');
   return {
     participantId: !basic || confirmedBasic ? uid(order.owner) : null, product: order.product, label: orderLabel(order.product),
     partySize: basic ? get('SELECT COUNT(*) AS count FROM summit_roster WHERE ref=?', order.ref).count : 1,
@@ -789,8 +791,15 @@ function sendRegistrationAccess(body) {
   const person = get('SELECT * FROM attendees WHERE email=?', email);
   if (!person) return;
   const order = basicOrderFor(person.seq);
+  const window = Math.floor(Date.now() / (15 * 60000));
+  if (order?.state === 'pending' && order.owner === person.seq) {
+    queue(order, 'payment-access-' + person.seq + '-' + window, 'Open your Basic Registration payment',
+      'Open your private payment page to resume payment, submit proof, or check verification status.\n' +
+      'Payment status: ' + statusUrl(order) + '\n\nIf you already paid, use your original UPI reference and screenshot.', person);
+    return;
+  }
   if (order?.state !== 'paid') return;
-  const template = 'registration-access-' + person.seq + '-' + Math.floor(Date.now() / (15 * 60000));
+  const template = 'registration-access-' + person.seq + '-' + window;
   queue(order, template, 'Recover your Basic Registration',
     'Registration ID: ' + uid(person.seq) + '\n\nOpen Events & Workshops: ' + invitation(person), person);
 }

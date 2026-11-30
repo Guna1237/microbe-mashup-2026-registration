@@ -51,14 +51,14 @@ function bind(form, version, handler) {
 
 function showBasicRecovery(version) {
   show(title('Find your Basic Registration') + `
-    <p class="intro">Enter the email address used for your registration. We’ll email your Registration ID if your Basic Registration payment has been verified. If payment is pending, use your original payment page or contact the organizers.</p>
+    <p class="intro">Enter your registered email for a private payment link or your verified Registration ID. For a group payment, use the group leader’s email.</p>
     <form id="basic-recovery">${input('email', 'Registered email address', 'type="email" maxlength="254" autocomplete="email"')}
-      <div class="actions"><button type="submit">Email my registration</button>
+      <div class="actions"><button type="submit">Email my payment link or ID</button>
         <a class="button secondary" href="/basic-registration">Back to Basic Registration</a></div>
     </form>`);
   bind(document.querySelector('#basic-recovery'), version, async (form) => {
     await api('register/access', { method: 'POST', body: Object.fromEntries(new FormData(form)) });
-    if (version === generation) message('If this address matches a verified registration, check your inbox for your Registration ID.');
+    if (version === generation) message('If this address matches an eligible registration, check your inbox for a payment link or Registration ID.');
   });
 }
 
@@ -71,7 +71,7 @@ function showBasic(version) {
   }
   show(title('Basic Registration') + `
     <p class="intro">Get your summit pass first. After payment is verified, we’ll email each participant their own Registration ID.</p>
-    <p class="hint"><a href="#recover">Already registered? Find your payment link or Registration ID.</a></p>
+    <p class="hint"><a href="#recover">Already registered? Resume payment or find your Registration ID.</a></p>
     <form id="basic-form" novalidate>
       <section id="basic-details">
         ${select('size', 'Registration type', [
@@ -337,7 +337,8 @@ async function showPayment(token, version) {
       '<p>' + (paid ? (order.product === 'summit'
         ? (order.partySize > 1 ? 'Each group member receives their own Registration ID and booking link by email.' : 'Keep your Registration ID to book Events & Workshops and check in at the summit.')
         : 'Your activity bookings are confirmed.') :
-        pending ? (order.manual ? (order.reviewMessage ? 'Check the note from the organizers and review your payment details.' :
+        pending ? (order.manual ? (order.reviewMessage ? (order.paymentDetails ? 'Check your UPI history. If you already paid, submit the correct reference and screenshot. If no debit went through, you can resume payment below.' :
+            'Check the note from the organizers and review your payment details.') :
           awaiting ? (order.product === 'summit' || catalog.activityConfirmationEmail ?
             'Payment verification pending. Bookmark this page to check your status. We’ll email you after verification.' :
             'Payment verification pending. Bookmark this page to check your status.') :

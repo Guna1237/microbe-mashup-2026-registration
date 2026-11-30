@@ -18,7 +18,7 @@ Run `npm test` to exercise 525 synthetic registrations, individual and group pri
 ## Manual UPI payment and verification
 
 1. Use `PAYMENT_MODE=manual`. Before publishing, set `MANUAL_UPI_ID` and `MANUAL_PAYEE` to the organizer's verified receiving account details. To display the existing QR, set `MANUAL_QR_FILE` to the absolute path of that account's PNG QR image. Preview uses no real payment details.
-2. The attendee sees the exact amount, pays by UPI, then submits the transaction reference and a payment screenshot (JPG, PNG, or WebP, up to 3 MB). The site prevents one reference from being used for multiple orders. Submitted payments stay pending until an organizer verifies them.
+2. The attendee sees the exact amount, pays by UPI, then submits the transaction reference and a payment screenshot (JPG, PNG, or WebP, up to 3 MB). The site prevents one reference from being used for multiple orders. Submitted payments stay pending until an organizer verifies them. Use the recovery link on Basic Registration to email a private payment link to the person who placed the order.
 3. Open **Organizer dashboard → Orders & check-in → Needs payment review**. Open the screenshot and compare the UPI reference and amount with the settled credit in the bank or merchant app. In **Verify**, confirm the exact reference and amount match. Choose **Amount differs** or **Request correction** to display the reason on the attendee’s payment page. Basic approval unlocks Events & Workshops for each participant. Review each combined activity checkout the same way.
 
    The same approval is available on the host if the dashboard is unavailable:
