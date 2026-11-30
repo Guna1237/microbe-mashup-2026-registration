@@ -164,4 +164,5 @@ button:disabled { opacity: .55; cursor: wait; }
   .flow-shell { width: calc(100% - 28px); }
   .step-actions { width: 100%; }
   .step-actions button[type="submit"] { flex: 1; }
+  .payment-support .button { width: 100%; }
 }

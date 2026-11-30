@@ -49,13 +49,20 @@ function bind(form, version, handler) {
   });
 }
 
+function supportCard(heading) {
+  return '<aside class="payment-support" aria-label="Registration support"><div><strong>' + heading + '</strong>' +
+    '<p>Call <a href="tel:+919346544782">+91 93465 44782</a></p></div>' +
+    '<a class="button secondary" href="https://forms.gle/ri1DUqWMASUS7ynaA" target="_blank" rel="noopener noreferrer" ' +
+    'aria-label="Fill out the support form (opens in a new tab)">Fill out the support form</a></aside>';
+}
+
 function showBasicRecovery(version) {
   show(title('Find your Basic Registration') + `
     <p class="intro">Enter your registered email for a private payment link or your verified Registration ID. For a group payment, use the group leader’s email.</p>
     <form id="basic-recovery">${input('email', 'Registered email address', 'type="email" maxlength="254" autocomplete="email"')}
       <div class="actions"><button type="submit">Email my payment link or ID</button>
         <a class="button secondary" href="/basic-registration">Back to Basic Registration</a></div>
-    </form>`);
+    </form>` + supportCard('Trouble finding your registration?'));
   bind(document.querySelector('#basic-recovery'), version, async (form) => {
     await api('register/access', { method: 'POST', body: Object.fromEntries(new FormData(form)) });
     if (version === generation) message('If this address matches an eligible registration, check your inbox for a payment link or Registration ID.');
@@ -346,9 +353,7 @@ async function showPayment(token, version) {
           catalog.demo ? 'Simulate a successful payment to preview confirmation.' :
           'Pay on Razorpay, then return here to check the status.') :
           'Contact the organizers to arrange a new payment link.') + '</p>' +
-      (pending ? '<aside class="payment-support" aria-label="Payment support"><div><strong>Need help with payment?</strong>' +
-        '<p>Call <a href="tel:+919346544782">+91 93465 44782</a></p></div>' +
-        '<a class="button secondary" href="https://forms.gle/JS9jPvETXFx4rGE2A" target="_blank" rel="noopener noreferrer">Fill out the support form</a></aside>' : '') +
+      (pending ? supportCard('Need help with payment?') : '') +
       '<div class="actions"></div>');
     const actions = screen.querySelector('.actions');
     if (order.workshopToken) {
