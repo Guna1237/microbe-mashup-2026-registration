@@ -532,6 +532,7 @@ async function work() {
       ORDER BY CASE WHEN id LIKE '%/paid%' OR id LIKE '%-access-%' THEN 0 ELSE 1 END,rowid LIMIT 90`, Date.now());
     for (const msg of messages) {
       if (stopping || Date.now() >= deadline) return;
+      if (!get('SELECT 1 FROM mail WHERE id=? AND sent IS NULL', msg.id)) continue;
       if (!local) {
         const { count, oldest } = get('SELECT COUNT(*) AS count,MIN(sent) AS oldest FROM mail WHERE sent>?', Date.now() - dayMs);
         if (count >= dailyLimit) {

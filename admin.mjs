@@ -198,6 +198,44 @@ export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allo
     });
   }
 
+  function removeRegistration(body, actor) {
+    if (typeof body.ref !== 'string' || typeof body.confirmation !== 'string') {
+      throw new InputError('Enter the Registration ID to confirm removal.');
+    }
+    return atomic(() => {
+      const basic = get("SELECT owner,state FROM orders WHERE ref=? AND product='summit'", body.ref);
+      if (!basic || uid(basic.owner) !== body.confirmation.trim().toUpperCase()) {
+        throw new InputError('Enter the order owner’s Registration ID to confirm removal.');
+      }
+      const members = all('SELECT attendee FROM summit_roster WHERE ref=? ORDER BY attendee', body.ref);
+      const ids = members.map(({ attendee }) => attendee);
+      if (body.participantCount !== ids.length || body.state !== basic.state) {
+        throw new InputError('This registration changed. Reopen the details before removing it.');
+      }
+      const slots = ids.map(() => '?').join(',');
+      const orders = `SELECT ref FROM orders WHERE owner IN (${slots})`;
+      if (get(`SELECT 1 FROM orders WHERE ref IN (${orders}) AND state='pending' AND link_id IS NOT NULL`, ...ids)) {
+        throw new InputError('Close the active Razorpay payment link before removing this registration.');
+      }
+      const registrationIds = new Set(ids.map(uid));
+      const linked = all(`SELECT i.details FROM activity_items i JOIN orders o ON o.ref=i.ref
+        WHERE i.attendee NOT IN (${slots}) AND i.details IS NOT NULL AND o.state IN ('pending','paid')`, ...ids);
+      if (linked.some(({ details }) => {
+        const team = JSON.parse(details);
+        return registrationIds.has(team?.leaderId) || team?.memberIds?.some(id => registrationIds.has(id));
+      })) throw new InputError('This registration is linked to another attendee’s team booking. Resolve that booking first.');
+      run(`DELETE FROM mail WHERE recipient IN (SELECT email FROM attendees WHERE seq IN (${slots}))`, ...ids);
+      for (const table of ['payment_reviews', 'manual_receipts', 'activity_items', 'registration_members']) {
+        run(`DELETE FROM ${table} WHERE ref IN (${orders})`, ...ids);
+      }
+      run(`DELETE FROM check_ins WHERE attendee IN (${slots})`, ...ids);
+      run(`DELETE FROM orders WHERE owner IN (${slots})`, ...ids);
+      run(`DELETE FROM attendees WHERE seq IN (${slots})`, ...ids);
+      audit('registration-removed', body.ref, ids.length + ' participant(s)', actor);
+      return { message: ids.length === 1 ? 'Registration removed.' : 'Group registration removed (' + ids.length + ' participants).' };
+    });
+  }
+
   function checkIn(body, actor) {
     if (typeof body.ref !== 'string' || typeof body.checkedIn !== 'boolean') throw new InputError('Choose a check-in action.');
     const id = typeof body.attendeeId === 'string' ? normalizeRegistrationId(body.attendeeId) : null;
@@ -357,6 +395,9 @@ export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allo
       }
       if (pathname === '/api/admin/reject') return mayReview ? json(res, 200, reject(body, user)) : forbidden();
       if (pathname === '/api/admin/check-in') return mayCheckIn ? json(res, 200, checkIn(body, user)) : forbidden();
+      if (pathname === '/api/admin/remove-registration') {
+        return owner ? json(res, 200, removeRegistration(body, user)) : forbidden();
+      }
       if (pathname === '/api/admin/remind-payment') {
         if (!owner) return forbidden();
         if (typeof body.ref !== 'string') throw new InputError('Select an order.');

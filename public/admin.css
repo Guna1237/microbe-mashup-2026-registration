@@ -65,3 +65,4 @@ dialog::backdrop { background: #071729bb; }
 .order-detail-fields dt { color: var(--muted); }
 .order-detail-fields dd { margin: 0; overflow-wrap: anywhere; }
 #order-detail-body li { margin-bottom: 6px; overflow-wrap: anywhere; }
+#order-detail-body .danger-action { color: #8b2525; border-color: #b94c4c; }

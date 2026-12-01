@@ -223,6 +223,7 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
     await finance(detailsRoute, 403);
     await frontDesk(detailsRoute, 403);
     await finance('admin/remind-payment', 403, { ref });
+    await finance('admin/remove-registration', 403, { ref });
     const details = (await owner(detailsRoute, 200)).data;
     assert.equal(details.order.details.phone, attendee.phone);
     assert.equal(details.order.hasProof, true);
@@ -528,6 +529,22 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     assert.equal(invites.length, 1);
     assert.equal(invites[0].to, person.email);
     assert.match(invites[0].subject, /Events & Workshops confirmed/);
+    const pendingGroup = (await guest('register', 200, {
+      members: membersFor(4, 'removal'), consent: true, groupConsent: true,
+    })).data;
+    const awaiting = (await call(pendingGroup.token)('payment', 200)).data;
+    const details = (await owner('admin/order-details?ref=' + awaiting.orderReference, 200)).data;
+    const remove = { ref: awaiting.orderReference, confirmation: details.order.attendeeId,
+      participantCount: 4, state: 'pending' };
+    await guest('admin/remove-registration', 401, remove);
+    await owner('admin/remove-registration', 400, { ...remove, confirmation: 'MMSHP-999999' });
+    await owner('admin/remove-registration', 400, { ...remove, participantCount: 1 });
+    await owner('admin/remove-registration', 200, remove);
+    await owner('admin/order-details?ref=' + awaiting.orderReference, 404);
+    await call(pendingGroup.token)('payment', 400);
+    for (const id of details.participants.map(person => person.attendeeId)) {
+      assert.equal((await owner('admin/orders?view=all&q=' + id, 200)).data.total, 0);
+    }
   } finally {
     if (stop) await stop();
     assert.equal(dirname(resolve(root)), resolve(tmpdir()));

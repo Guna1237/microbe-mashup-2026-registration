@@ -256,6 +256,25 @@ async function showOrderDetails(ref) {
     }
     body.append(node('h3', 'Events & Workshops'), list);
   }
+  if (order.product === 'summit') {
+    const actions = node('div', undefined, 'actions');
+    const remove = action('Remove registration', async () => {
+      const count = participants.length;
+      const scope = count > 1 ? 'Remove all ' + count + ' members of this group and their orders?' :
+        'Remove this registration and its orders?';
+      const confirmation = prompt(scope + '\nPayment refunds are handled separately.\nType ' + order.attendeeId + ' to confirm.');
+      if (confirmation === null) return;
+      const result = await api('remove-registration', {
+        ref, confirmation, participantCount: count, state: order.state,
+      });
+      detailsDialog.close();
+      setMessage('admin-message', result.message);
+      await Promise.all([refreshDashboard(), refreshView()]);
+    });
+    remove.classList.add('danger-action');
+    actions.append(remove);
+    body.append(actions);
+  }
   body.append(node('h3', 'Order emails'));
   if (mail.length) {
     const list = node('ul');
