@@ -444,9 +444,9 @@ test('group passes issue individual IDs and activity checkout uses the correct i
       const { data: booking } = await participant('activities', 200, { registrationId: id, items: ['ipc'] });
       assert.equal((await call(booking.token)('payment', 200)).data.amount, 2500);
     }
-    async function mayhemRegistration(prefix, utr) {
+    async function mayhemRegistration(prefix, utr, batch = 'mbbs24') {
       const [details] = membersFor(1, prefix);
-      const { data: registration } = await guest('register', 200, details);
+      const { data: registration } = await guest('register', 200, { ...details, batch });
       const payment = call(registration.token);
       if (utr) {
         const { data: receipt } = await payment('payment/reference', 200, { utr, screenshot: distinctScreenshot(prefix) });
@@ -457,8 +457,8 @@ test('group passes issue individual IDs and activity checkout uses the correct i
       const { data } = await owner('admin/orders?view=unpaid&q=' + encodeURIComponent(details.email), 200);
       return { id: data.rows[0].attendeeId };
     }
-    const second = await mayhemRegistration('mayhem-two', '333333444445');
-    const third = await mayhemRegistration('mayhem-three', '333333444446');
+    const second = await mayhemRegistration('mayhem-two', '333333444445', 'mbbs22');
+    const third = await mayhemRegistration('mayhem-three', '333333444446', 'mbbs23');
     const unpaid = await mayhemRegistration('mayhem-unpaid');
     const team = { role: 'leader', member2Id: second.id, member3Id: third.id, permission: true };
     const leaderBooking = { registrationId: person.id, items: ['mayhem'], team };

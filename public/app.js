@@ -268,7 +268,7 @@ function showActivitySelection(id, state, version) {
     (state.activitiesOpen ? `
       <form id="activities-form">
         ${eligible ? `<section class="block"><h3>Events</h3><div class="options">${options(catalog.events)}</div></section>` :
-          '<p class="journey-note">Your batch can book workshops only. Events are open to 2k24 and 2k25 MBBS.</p>'}
+          '<p class="journey-note">Your batch can book workshops only. Events are open to 2k22, 2k23, 2k24, and 2k25 MBBS.</p>'}
         ${teamEvents.map(teamFields).join('')}
         <section class="block"><h3>Workshops</h3><div class="options">${options(catalog.workshops)}</div></section>
         <div class="paybar"><div class="total"><span>Activity total</span><strong id="activities-total" aria-live="polite">${money(0)}</strong></div>
