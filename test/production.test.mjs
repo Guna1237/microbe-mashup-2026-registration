@@ -378,7 +378,7 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     const owner = call(undefined, headers.get('set-cookie').split(';')[0]);
     const membersFor = (size, prefix) => Array.from({ length: size }, (_, index) => ({
       ...attendee, name: prefix + ' Member ' + (index + 1), email: prefix + index + '@example.test',
-      batch: ['mbbs24', 'bds24', 'final', 'pg'][index],
+      batch: ['mbbs26', 'bds24', 'final', 'pg'][index],
     }));
     for (const size of [2, 3, 5]) {
       await guest('register', 400, { members: membersFor(size, 'invalid'), consent: true, groupConsent: true });

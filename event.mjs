@@ -19,6 +19,7 @@ export const batches = [
   { id: 'mbbs23', name: '2k23 MBBS', competition: true },
   { id: 'mbbs24', name: '2k24 MBBS', competition: true },
   { id: 'mbbs25', name: '2k25 MBBS', competition: true },
+  { id: 'mbbs26', name: '2k26 MBBS', competition: true },
   { id: 'bds24', name: '2k24 BDS', competition: false },
   { id: 'final', name: 'Final Year / Interns', competition: false },
   { id: 'pg', name: 'Microbiology PGs', competition: false },
@@ -126,7 +127,7 @@ export function activitySelection(body, person) {
   const items = body.items.map((id) => activities.find((item) => item.id === id));
   if (items.some((item) => !item)) throw new InputError('Select valid activities.');
   if (items.some(({ type }) => type === 'event') && !eventEligible(person.batch)) {
-    throw new InputError('Your batch can book workshops only. Events are open to 2k22, 2k23, 2k24, and 2k25 MBBS.');
+    throw new InputError('Your batch can book workshops only. Events are open to 2k22 through 2k26 MBBS.');
   }
   return items;
 }
