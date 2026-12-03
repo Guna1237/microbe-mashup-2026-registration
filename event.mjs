@@ -38,7 +38,7 @@ export const events = [
 export const workshops = [
   { id: 'ipc', name: 'IPC in Action', description: 'Simulated ICU training', fee: fee('IPC_FEE', 2500) },
   { id: 'antibiotic', name: 'Antibiotic IQ', description: 'Know the Bug, Nail the Drug', fee: fee('ANTIBIOTIC_FEE', 2200) },
-  { id: 'beyond', name: 'Beyond the White Coat', description: 'An experiential workshop for medical students', fee: fee('BEYOND_FEE', 4000) },
+  { id: 'beyond', name: 'Beyond the White Coat', description: 'An experiential workshop for medical students', fee: fee('BEYOND_FEE', 3000) },
 ];
 
 export const states = [

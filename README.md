@@ -56,7 +56,7 @@ The original form lists conflicting fee amounts. The preview follows the worksho
 | Summit | ₹800 | ₹799 |
 | IPC in Action | ₹2,500 | ₹2,200 |
 | Antibiotic IQ | ₹2,200 | ₹2,500 |
-| Beyond the White Coat | ₹4,000 | ₹5,000 |
+| Beyond the White Coat | ₹3,000 | ₹5,000 |
 
 The other competition fees follow the source form. The basic fee applies to all batches. 2k22 through 2k26 MBBS can book all events and workshops. 2k24 BDS, Final Year / Interns and Microbiology PGs skip competitions and can book workshops after summit payment. Confirm this reading of the source gate and confirm whether workshops have capacities or schedule conflicts before launch. This build does not enforce unprovided caps or schedules. Batch eligibility is based on the declared batch. Staff can check college ID at the venue.
 

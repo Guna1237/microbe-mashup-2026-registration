@@ -114,7 +114,7 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
       ...process.env, DEMO: '0', RAZORPAY_TEST: '0', MAIL_PAUSED: '1', TRUST_LOOPBACK_PROXY: '1',
       LAUNCH_HOLD: '0', MASHUP_ENV_FILE: '', MASHUP_PUBLIC_URL: '',
       PRICES_CONFIRMED: 'true', STAFF_FILE: staffFile, PUBLIC_URL: origin, PUBLIC_URL_ALIASES: alias, DATA_DIR: join(root, 'live'),
-      BASIC_FEE: '800', IPC_FEE: '2500', ANTIBIOTIC_FEE: '2200', BEYOND_FEE: '4000',
+      BASIC_FEE: '800', IPC_FEE: '2500', ANTIBIOTIC_FEE: '2200', BEYOND_FEE: '3000',
       BROCHURE_FILE: brochureFile,
       PAYMENT_MODE: 'manual', MANUAL_UPI_ID: 'test@example', MANUAL_PAYEE: 'QA only', MANUAL_QR_FILE: testQr,
       BREVO_API_KEY: 'unused-test-key', BREVO_SENDER_EMAIL: 'mail@example.test', MAIL_NOTICES: 'all', WHATSAPP_URL: '',
@@ -498,7 +498,7 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     const { data: workshopOrder } = await call(third.token)('activities', 200, {
       registrationId: third.id, items: ['beyond'],
     });
-    assert.equal((await call(workshopOrder.token)('payment', 200)).data.amount, 4000);
+    assert.equal((await call(workshopOrder.token)('payment', 200)).data.amount, 3000);
 
     const selected = { registrationId: person.id, items: ['quiz', 'ipc'], teams: { quiz: team } };
     await call(person.token)('activities', 400, { ...selected, teams: { quiz: { ...team, member3Id: undefined } } });
