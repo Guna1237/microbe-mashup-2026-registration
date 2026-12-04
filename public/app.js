@@ -107,8 +107,20 @@ function showBasic(version) {
   const back = document.querySelector('#basic-back');
   let members = [];
   const readMembers = () => [...people.querySelectorAll('fieldset')].map((row) =>
-    Object.fromEntries([...row.querySelectorAll('input,select')].map((field) => [field.name, field.value])));
+    Object.fromEntries([...row.querySelectorAll('input:not(:disabled),select')].map((field) => [field.name, field.value])));
   form.elements.size.value = '1';
+
+  function updateParticipantType(row) {
+    const faculty = row.querySelector('[name="batch"]').value === 'faculty';
+    row.querySelector('[name="college"]').parentElement.querySelector('span').textContent =
+      faculty ? 'University or institution' : 'College';
+    const designation = row.querySelector('[name="designation"]');
+    designation.parentElement.hidden = designation.disabled = !faculty;
+  }
+
+  people.addEventListener('change', (event) => {
+    if (event.target.name === 'batch') updateParticipantType(event.target.closest('.participant'));
+  });
 
   function updateSize() {
     const old = readMembers();
@@ -121,8 +133,9 @@ function showBasic(version) {
           ${input('name', 'Full name', 'maxlength="120"')}
           ${input('email', 'Email address', 'type="email" maxlength="254"')}
           ${input('phone', 'Phone number', 'type="tel" maxlength="24"')}
-          ${select('batch', 'Batch', catalog.batches)}
+          ${select('batch', 'Batch or faculty status', catalog.batches)}
           ${input('college', 'College', 'maxlength="180"')}
+          ${input('designation', 'Faculty designation', 'maxlength="120" disabled')}
           ${select('meal', 'Lunch preference', values(['Veg', 'Non-veg']))}
         </div>
       </fieldset>`).join('');
@@ -130,6 +143,7 @@ function showBasic(version) {
       for (const field of row.querySelectorAll('input,select')) {
         if (old[index]?.[field.name]) field.value = old[index][field.name];
       }
+      updateParticipantType(row);
     });
     document.querySelector('#basic-total-label').textContent = count === 1 ? 'Individual total' : count + ' × ' + money(catalog.basicRates[count]);
     document.querySelector('#basic-total').textContent = money(catalog.basicRates[count] * count);
@@ -268,7 +282,7 @@ function showActivitySelection(id, state, version) {
     (state.activitiesOpen ? `
       <form id="activities-form">
         ${eligible ? `<section class="block"><h3>Events</h3><div class="options">${options(catalog.events)}</div></section>` :
-          '<p class="journey-note">Your batch can book workshops only. Events are open to 2k22 through 2k26 MBBS.</p>'}
+          '<p class="journey-note">You’re eligible for workshop bookings. Events are open to 2k22 through 2k26 MBBS.</p>'}
         ${teamEvents.map(teamFields).join('')}
         <section class="block"><h3>Workshops</h3><div class="options">${options(catalog.workshops)}</div></section>
         <div class="paybar"><div class="total"><span>Activity total</span><strong id="activities-total" aria-live="polite">${money(0)}</strong></div>

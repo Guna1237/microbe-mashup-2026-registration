@@ -20,6 +20,7 @@ export const batches = [
   { id: 'mbbs24', name: '2k24 MBBS', competition: true },
   { id: 'mbbs25', name: '2k25 MBBS', competition: true },
   { id: 'mbbs26', name: '2k26 MBBS', competition: true },
+  { id: 'faculty', name: 'Faculty (workshops only)', competition: false },
   { id: 'bds24', name: '2k24 BDS', competition: false },
   { id: 'final', name: 'Final Year / Interns', competition: false },
   { id: 'pg', name: 'Microbiology PGs', competition: false },
@@ -76,14 +77,16 @@ export function emailAddress(value) {
 function participant(body) {
   if (!body || typeof body !== 'object') throw new InputError('Enter the details for every participant.');
   const batch = batches.find(({ id }) => id === body.batch);
-  if (!batch) throw new InputError('Select your batch.');
+  if (!batch) throw new InputError('Select your batch or faculty status.');
   if (!['Veg', 'Non-veg'].includes(body.meal)) throw new InputError('Select a meal preference.');
+  const faculty = batch.id === 'faculty';
   const details = {
     name: field(body, 'name', 'full name').toUpperCase(),
     email: emailAddress(body.email),
     phone: phone(field(body, 'phone', 'phone number', 24)),
     batch: batch.id,
-    college: field(body, 'college', 'college name', 180).toUpperCase(),
+    college: field(body, 'college', faculty ? 'university or institution' : 'college name', 180).toUpperCase(),
+    ...(faculty ? { designation: field(body, 'designation', 'faculty designation', 120) } : {}),
     meal: body.meal,
   };
   for (const [key, label] of [['city','city'], ['collegeCity','college city']]) {
@@ -127,7 +130,7 @@ export function activitySelection(body, person) {
   const items = body.items.map((id) => activities.find((item) => item.id === id));
   if (items.some((item) => !item)) throw new InputError('Select valid activities.');
   if (items.some(({ type }) => type === 'event') && !eventEligible(person.batch)) {
-    throw new InputError('Your batch can book workshops only. Events are open to 2k22 through 2k26 MBBS.');
+    throw new InputError('This participant category can book workshops only. Events are open to 2k22 through 2k26 MBBS.');
   }
   return items;
 }

@@ -378,13 +378,15 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     const owner = call(undefined, headers.get('set-cookie').split(';')[0]);
     const membersFor = (size, prefix) => Array.from({ length: size }, (_, index) => ({
       ...attendee, name: prefix + ' Member ' + (index + 1), email: prefix + index + '@example.test',
-      batch: ['mbbs26', 'bds24', 'final', 'pg'][index],
+      batch: ['mbbs26', 'bds24', 'final', 'faculty'][index],
+      ...(index === 3 ? { designation: 'Assistant Professor' } : {}),
     }));
     for (const size of [2, 3, 5]) {
       await guest('register', 400, { members: membersFor(size, 'invalid'), consent: true, groupConsent: true });
     }
     const four = membersFor(4, 'four');
     await guest('register', 400, { members: [four[0], four[0], four[1], four[2]], consent: true, groupConsent: true });
+    await guest('register', 400, { ...four[3], designation: '' });
     const group = (await guest('register', 200, { members: four, consent: true, groupConsent: true })).data;
     const leaderPayment = call(group.token);
     const pending = (await leaderPayment('payment', 200)).data;
@@ -432,7 +434,7 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     const priorId = member.id.replace('MMSHP-', 'MMSPH-');
     await call(member.token)('activities/unlock', 200, { registrationId: member.id });
     await call(member.token)('activities/unlock', 200, { registrationId: priorId });
-    for (const [index, expectedBatch] of ['bds24', 'final', 'pg'].entries()) {
+    for (const [index, expectedBatch] of ['bds24', 'final', 'faculty'].entries()) {
       const { id, token } = ids.find(({ email }) => email === four[index + 1].email);
       const participant = call(token);
       const { data: state } = await participant('activities/unlock', 200, { registrationId: id });

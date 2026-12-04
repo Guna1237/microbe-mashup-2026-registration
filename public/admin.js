@@ -240,8 +240,8 @@ async function showOrderDetails(ref) {
   for (const person of participants.length ? participants : [order]) {
     const profile = person.details;
     body.append(node('h4', profile.name + ' · ' + person.attendeeId), detailFields([
-      ['Email', person.email], ['Phone', profile.phone], ['Batch', profile.batch],
-      ['College', profile.college], ['College location', profile.collegeCity], ['City', profile.city],
+      ['Email', person.email], ['Phone', profile.phone], ['Batch or status', profile.batch === 'faculty' ? 'Faculty' : profile.batch],
+      ['University, institution or college', profile.college], ['Designation', profile.designation], ['College location', profile.collegeCity], ['City', profile.city],
       ['State', profile.state], ['PIN code', profile.pincode], ['Meal preference', profile.meal],
       ['Registered', timestamp(person.createdAt)], ['Checked in', timestamp(person.checkedInAt)],
       ['Tally submission ID', profile.sourceSubmissionId],
