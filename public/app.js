@@ -230,7 +230,7 @@ function showActivityGate(token, version) {
 function showActivitySelection(id, state, version) {
   const eligible = catalog.batches.find((batch) => batch.id === state.batch)?.competition;
   const items = [...catalog.events, ...catalog.workshops];
-  const teamEvents = eligible ? catalog.events.filter(({ teamSize }) => teamSize) : [];
+  const teamEvents = eligible ? catalog.events.filter(({ teamSize, closed }) => teamSize && !closed) : [];
   function teamFields({ id, name, teamSize, sides }) {
     const field = (key) => id + '-' + key;
     if (sides) {
@@ -264,7 +264,7 @@ function showActivitySelection(id, state, version) {
   const reserved = new Set([...state.legacy, ...state.orders.flatMap((order) => order.items)]);
   const selectable = (item) => !reserved.has(item.id);
   function options(group) {
-    return group.filter(selectable).map((item) => `
+    return group.filter((item) => !item.closed && selectable(item)).map((item) => `
       <label class="option activity-option">
         <input type="checkbox" name="items" value="${item.id}">
         <span>${item.name}${item.description ? '<small>' + item.description + '</small>' : ''}</span>

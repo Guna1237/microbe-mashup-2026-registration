@@ -776,6 +776,8 @@ function beginActivities(req, body) {
     const requested = items.map(({ id }) => id);
     const repeat = prior.orders.find((order) => order.items.length === requested.length && requested.every((id) => order.items.includes(id)));
     if (repeat) return repeat.token;
+    const closed = items.find((item) => item.closed);
+    if (closed) throw new InputError(closed.name + " registration is closed.");
     if (!isOpen('workshops')) throw new InputError('New activity bookings are paused. Existing orders can still be paid.');
     if (requested.some((id) => prior.legacy.includes(id) || prior.orders.some((order) => order.items.includes(id)))) {
       throw new InputError('An activity in this selection is already booked. Refresh to view your bookings.');

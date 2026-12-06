@@ -28,7 +28,7 @@ export const batches = [
 
 export const events = [
   { id: 'quiz', name: 'Quiz', category: 'Team competition', fee: 250, teamSize: 3 },
-  { id: 'debate', name: 'Debate', category: 'Team competition', fee: 250, teamSize: 2, sides: ['FOR', 'AGAINST'] },
+  { id: 'debate', name: 'Debate', category: 'Team competition', fee: 250, teamSize: 2, sides: ['FOR', 'AGAINST'], closed: env.DEBATE_OPEN !== '1' },
   { id: 'spell', name: 'Spell Bee', category: 'Active', fee: 250 },
   { id: 'poster', name: 'Poster Presentation', category: 'Passive', fee: 200 },
   { id: 'doodle', name: 'Doodling', category: 'Passive', fee: 200 },
