@@ -99,7 +99,8 @@ export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allo
   }
 
   function activityReport() {
-    const counts = all(`SELECT b.activity AS id, o.state, COUNT(*) AS count
+    const counts = all(`SELECT b.activity AS id, o.state,
+      SUM(CASE WHEN b.activity='debate' AND json_extract(b.details,'$.teamRegistration')=1 THEN 2 ELSE 1 END) AS count
       FROM activity_items b JOIN orders o ON o.ref=b.ref
       WHERE o.state IN ('paid','pending') GROUP BY b.activity,o.state
       UNION ALL SELECT product AS id, state, COUNT(*) FROM orders

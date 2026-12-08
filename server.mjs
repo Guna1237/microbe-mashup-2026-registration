@@ -309,6 +309,10 @@ function recordConfirmation(order) {
     const teamDetails = selections.flatMap(({ activity, details }) => {
       const team = JSON.parse(details || 'null');
       if (!team?.leaderId) return [];
+      if (team.teamRegistration) {
+        const partnerSide = team.side === 'FOR' ? 'AGAINST' : 'FOR';
+        return ['Debate · ' + team.side + ': ' + team.leaderId, 'Debate · ' + partnerSide + ': ' + team.memberIds[0]];
+      }
       const name = activities.find(({ id }) => id === activity)?.name;
       const lines = [name + ' team leader: ' + team.leaderId];
       if (team.side) lines.push('Your Debate side: ' + team.side);
@@ -701,8 +705,15 @@ function activityAttendee(req, registrationId) {
 function bookedActivities(person) {
   const orders = all("SELECT * FROM orders WHERE owner=? AND product<>'summit' AND state IN ('pending','paid')", person.seq);
   const legacy = JSON.parse(person.details).events || [];
+  const teamBookings = all(`SELECT i.activity, o.state, i.details FROM activity_items i JOIN orders o ON o.ref=i.ref
+    WHERE i.activity='debate' AND o.state IN ('pending','paid')
+    AND json_extract(i.details,'$.teamRegistration')=1
+    AND EXISTS (SELECT 1 FROM json_each(i.details,'$.memberIds') WHERE value=?)`, uid(person.seq))
+    .map(({ activity, state, details }) => ({
+      activity, state, side: JSON.parse(details).side === 'FOR' ? 'AGAINST' : 'FOR',
+    }));
   return {
-    legacy,
+    legacy, teamBookings,
     orders: orders.map((order) => {
       const payment = summary(order);
       return { ...payment, items: payment.items.length ? payment.items : [order.product] };
@@ -726,17 +737,9 @@ function activityTeam(activity, input, person) {
   const bookings = all(`SELECT i.attendee, i.details FROM activity_items i JOIN orders o ON o.ref=i.ref
     WHERE i.activity=? AND o.state IN ('pending','paid')`, activity.id)
     .map(({ attendee: seq, details }) => ({ id: uid(seq), team: JSON.parse(details || 'null') }));
-  if (activity.sides && !input?.role) {
+  if (activity.sides) {
     if (!activity.sides.includes(input?.side)) throw new InputError('Choose FOR or AGAINST for Debate.');
-    if (input.permission !== true) throw new InputError('Confirm you have permission to enter your Debate partner’s ID.');
-    const partnerId = teamAttendee(input.partnerId);
-    const partner = bookings.find(({ id, team }) =>
-      id === partnerId && team?.role === 'leader' && team.memberIds?.includes(ownId));
-    if (partner && partner.team.side === input.side) {
-      throw new InputError('Your Debate partner already selected ' + input.side + '. Choose the opposite side.');
-    }
-    input = partner ? { ...input, role: 'member', leaderId: partnerId }
-      : { ...input, role: 'leader', member2Id: partnerId };
+    input = { ...input, role: 'leader', member2Id: input.partnerId };
   }
   if (input?.role === 'member') {
     const leader = teamAttendee(input.leaderId);
@@ -747,25 +750,22 @@ function activityTeam(activity, input, person) {
     if (leader === ownId || !listed) {
       throw new InputError('Ask your team leader to submit the team using your MMSHP ID first.');
     }
-    return { role: 'member', leaderId: leader,
-      ...(activity.sides ? { side: activity.sides.find((side) => side !== roster.side) } : {}) };
+    return { role: 'member', leaderId: leader };
   }
   if (input?.role !== 'leader') throw new InputError('Select your team role for ' + activity.name + '.');
   if (input.permission !== true) throw new InputError('Confirm you have permission to enter your teammates’ IDs.');
   const memberIds = [teamAttendee(input.member2Id)];
   if (activity.teamSize === 3) memberIds.push(teamAttendee(input.member3Id));
-  if (activity.sides && !activity.sides.includes(input.side)) {
-    throw new InputError('Choose FOR or AGAINST for the Debate team leader.');
-  }
   const ids = new Set([ownId, ...memberIds]);
   if (ids.size !== activity.teamSize) throw new InputError('Enter distinct teammate IDs. Your own ID is already included.');
   if (bookings.some(({ id, team }) => {
     if (team?.role === 'member' && team.leaderId === ownId) {
-      return !memberIds.includes(id) || (activity.sides && team.side === input.side);
+      return Boolean(activity.sides) || !memberIds.includes(id);
     }
     return ids.has(id) || team?.memberIds?.some((memberId) => ids.has(memberId));
   })) throw new InputError('One of these Registration IDs is already linked to another ' + activity.name + ' booking.');
-  return { role: 'leader', leaderId: ownId, memberIds, ...(activity.sides ? { side: input.side } : {}) };
+  return { role: 'leader', leaderId: ownId, memberIds,
+    ...(activity.sides ? { side: input.side, teamRegistration: true } : {}) };
 }
 
 function beginActivities(req, body) {
@@ -779,7 +779,8 @@ function beginActivities(req, body) {
     const closed = items.find((item) => item.closed);
     if (closed) throw new InputError(closed.name + " registration is closed.");
     if (!isOpen('workshops')) throw new InputError('New activity bookings are paused. Existing orders can still be paid.');
-    if (requested.some((id) => prior.legacy.includes(id) || prior.orders.some((order) => order.items.includes(id)))) {
+    if (requested.some((id) => prior.legacy.includes(id) || prior.orders.some((order) => order.items.includes(id)) ||
+      prior.teamBookings.some(({ activity }) => activity === id))) {
       throw new InputError('An activity in this selection is already booked. Refresh to view your bookings.');
     }
     // Expired or cancelled Razorpay links release their activity claims before a new order is created.

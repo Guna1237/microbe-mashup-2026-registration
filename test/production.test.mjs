@@ -492,16 +492,29 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     await call(person.token)('activities', 400, {
       ...debateBooking, teams: { debate: { ...debateBooking.teams.debate, side: 'MAYBE' } },
     });
-    await call(person.token)('activities', 200, debateBooking);
+    await call(person.token)('activities', 400, {
+      ...debateBooking, teams: { debate: { ...debateBooking.teams.debate, partnerId: person.id } },
+    });
+    const { data: debateOrder } = await call(person.token)('activities', 200, debateBooking);
+    assert.equal((await call(person.token)('activities', 200, debateBooking)).data.token, debateOrder.token);
+    assert.equal((await call(debateOrder.token)('payment', 200)).data.amount, 500);
     await call(third.token)('activities', 400, { registrationId: third.id, items: ['debate'],
       teams: { debate: { partnerId: person.id, side: 'FOR', permission: true } } });
     await call(second.token)('activities', 400, { registrationId: second.id, items: ['debate'],
       teams: { debate: { partnerId: person.id, side: 'AGAINST', permission: true } } });
-    await call(second.token)('activities', 200, { registrationId: second.id, items: ['debate'],
+    await call(second.token)('activities', 400, { registrationId: second.id, items: ['debate'],
       teams: { debate: { partnerId: person.id, side: 'FOR', permission: true } } });
+    const unlockPartner = async () => (await call(second.token)('activities/unlock', 200, { registrationId: second.id })).data;
+    const partnerView = await unlockPartner();
+    assert.deepEqual(partnerView.teamBookings, [{ activity: 'debate', side: 'FOR', state: 'pending' }]);
+    assert.ok(!JSON.stringify(partnerView).includes(debateOrder.token));
     const debateRoster = (await owner('admin/orders?view=activities&activity=debate', 200)).data.rows;
-    assert.equal(debateRoster.find(({ attendeeId }) => attendeeId === person.id).selections[0].team.side, 'AGAINST');
-    assert.equal(debateRoster.find(({ attendeeId }) => attendeeId === second.id).selections[0].team.side, 'FOR');
+    assert.equal(debateRoster.length, 1);
+    assert.equal(debateRoster[0].attendeeId, person.id);
+    assert.equal(debateRoster[0].selections[0].team.side, 'AGAINST');
+    assert.deepEqual(debateRoster[0].selections[0].team.memberIds, [second.id]);
+    const debateReport = (await owner('admin/activity-summary', 200)).data.entries.find(({ id }) => id === 'debate');
+    assert.equal(debateReport.pending, 2);
 
     const { data: workshopOrder } = await call(third.token)('activities', 200, {
       registrationId: third.id, items: ['beyond'],
@@ -552,6 +565,11 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     assert.equal(invites.length, 1);
     assert.equal(invites[0].to, person.email);
     assert.match(invites[0].subject, /Events & Workshops confirmed/);
+    const debateReceipt = (await call(debateOrder.token)('payment/reference', 200, {
+      utr: '888888555555', screenshot: distinctScreenshot('debate-team'),
+    })).data;
+    await owner('admin/verify', 200, { ref: debateReceipt.orderReference, amount: 500, matched: true });
+    assert.deepEqual((await unlockPartner()).teamBookings, [{ activity: 'debate', side: 'FOR', state: 'paid' }]);
     const pendingGroup = (await guest('register', 200, {
       members: membersFor(4, 'removal'), consent: true, groupConsent: true,
     })).data;

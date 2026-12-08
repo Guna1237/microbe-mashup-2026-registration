@@ -166,7 +166,7 @@ function renderOrder(order) {
     person.append(node('p', order.selections.map(({ name }) => name).join(', ')));
     for (const { name, team } of order.selections) {
       if (!team?.leaderId) continue;
-      person.append(node('p', name + ' leader: ' + team.leaderId +
+      person.append(node('p', team.teamRegistration ? name + ' · ' + debateSpeakers(team) : name + ' leader: ' + team.leaderId +
         (team.side ? ' · ' + team.side : '') +
         (team.memberIds ? ' · Teammates: ' + team.memberIds.join(', ') : '')));
     }
@@ -252,7 +252,7 @@ async function showOrderDetails(ref) {
   if (order.selections.length) {
     const list = node('ul');
     for (const { name, team } of order.selections) {
-      const details = [team?.leaderId && 'Leader ' + team.leaderId, team?.side,
+      const details = team?.teamRegistration ? [debateSpeakers(team)] : [team?.leaderId && 'Leader ' + team.leaderId, team?.side,
         team?.memberIds?.length && 'Teammates ' + team.memberIds.join(', ')].filter(Boolean);
       list.append(node('li', [name, ...details].join(' · ')));
     }
@@ -285,6 +285,11 @@ async function showOrderDetails(ref) {
     body.append(list);
   } else body.append(node('p', 'No emails recorded for this order.', 'hint'));
   if (!detailsDialog.open) detailsDialog.showModal();
+}
+
+function debateSpeakers(team) {
+  const partnerSide = team.side === 'FOR' ? 'AGAINST' : 'FOR';
+  return team.side + ' ' + team.leaderId + ' · ' + partnerSide + ' ' + team.memberIds[0];
 }
 
 async function refreshView(requestedPage = page) {

@@ -236,8 +236,8 @@ function showActivitySelection(id, state, version) {
     if (sides) {
       return `<fieldset class="team" data-team="${id}" disabled hidden>
         <legend>${name} · team of ${teamSize}</legend>
-        <p class="hint">Choose your side and enter your partner’s MMSHP ID. Each partner books and pays separately.</p>
-        <div class="grid">${select(field('side'), 'Debate side', values(sides))}
+        <p class="hint">One speaker registers and pays for both. Choose your side and enter your partner’s MMSHP ID. Your partner will speak on the opposite side.</p>
+        <div class="grid">${select(field('side'), 'Your side', values(sides))}
           ${input(field('partnerId'), 'Debate partner’s MMSHP ID', 'placeholder="MMSHP-002" maxlength="14" autocapitalize="characters"')}</div>
         <label class="consent"><input type="checkbox" name="${field('permission')}" required><span>I have permission to enter my partner’s Registration ID.</span></label>
       </fieldset>`;
@@ -261,19 +261,24 @@ function showActivitySelection(id, state, version) {
     </fieldset>`;
   }
   const itemById = (key) => items.find((item) => item.id === key);
-  const reserved = new Set([...state.legacy, ...state.orders.flatMap((order) => order.items)]);
+  const teamBookings = state.teamBookings || [];
+  const reserved = new Set([...state.legacy, ...state.orders.flatMap((order) => order.items),
+    ...teamBookings.map(({ activity }) => activity)]);
   const selectable = (item) => !reserved.has(item.id);
   function options(group) {
     return group.filter((item) => !item.closed && selectable(item)).map((item) => `
       <label class="option activity-option">
         <input type="checkbox" name="items" value="${item.id}">
         <span>${item.name}${item.description ? '<small>' + item.description + '</small>' : ''}</span>
-        <strong>${money(item.fee)}</strong>
+        <strong>${money(item.fee)}${item.sides ? ' / team' : ''}</strong>
       </label>`).join('') || '<p class="hint">You’ve already selected the available activities in this section.</p>';
   }
   const orders = state.orders.map((order) => `
     <li><span>${order.items.map((item) => itemById(item)?.name).filter(Boolean).join(', ')}</span>
-      ${order.state === 'paid' ? '<strong>Confirmed</strong>' : '<a href="#payment=' + order.token + '">View payment</a>'}</li>`).join('');
+      ${order.state === 'paid' ? '<strong>Confirmed</strong>' : '<a href="#payment=' + order.token + '">View payment</a>'}</li>`).join('') +
+    teamBookings.map(({ activity, state, side }) =>
+      '<li><span>' + itemById(activity).name + ' · ' + side + '</span><strong>' +
+      (state === 'paid' ? 'Confirmed' : 'Awaiting team payment') + '</strong></li>').join('');
   const legacy = state.legacy.map((item) => itemById(item)?.name).filter(Boolean);
   show(title('Events &amp; Workshops') +
     '<p class="intro">Registration <strong>' + id + '</strong> is confirmed. Choose your activities and review the total before paying.</p>' +
