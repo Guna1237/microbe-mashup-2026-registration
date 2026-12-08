@@ -525,6 +525,21 @@ test('group passes issue individual IDs and activity checkout uses the correct i
     const report = (await owner('admin/activity-summary', 200)).data.entries;
     assert.equal(report.find(({ id }) => id === 'ipc').paid, 1);
     assert.equal(report.find(({ id }) => id === 'quiz').paid, 1);
+    const importDb = new DatabaseSync(join(root, 'mashup.sqlite'));
+    let importedQuiz;
+    try {
+      importedQuiz = importDb.prepare(`INSERT INTO activity_items(ref,attendee,activity,fee)
+        SELECT ref,owner,'quiz',0 FROM orders o WHERE product='summit' AND state='paid'
+        AND NOT EXISTS (SELECT 1 FROM activity_items i WHERE i.attendee=o.owner AND i.activity='quiz')
+        ORDER BY ref LIMIT 1 RETURNING ref`).get();
+    } finally {
+      importDb.close();
+    }
+    const quizRoster = (await owner('admin/orders?view=activities&activity=quiz', 200)).data;
+    assert.equal(quizRoster.total, 3);
+    assert.ok(quizRoster.rows.some(({ ref, product }) => ref === importedQuiz.ref && product === 'summit'));
+    const activityOrders = (await owner('admin/orders?view=activities', 200)).data.rows;
+    assert.ok(activityOrders.every(({ product }) => product !== 'summit'));
     const checkinRows = (await owner('admin/orders?view=check-in', 200)).data.rows;
     assert.equal(checkinRows.length, 6);
     assert.equal(checkinRows.filter(({ checkedInAt }) => checkedInAt).length, 1);

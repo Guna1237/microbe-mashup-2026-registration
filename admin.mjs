@@ -139,16 +139,16 @@ export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allo
     const q = (url.searchParams.get('q') || '').trim().slice(0, 100).toLowerCase().replace(/^mmsph-/, 'mmshp-');
     const checkin = role === 'checkin';
     const view = checkin ? 'check-in' : url.searchParams.get('view') || 'review';
+    const roster = view === 'check-in';
+    const activity = !roster ? url.searchParams.get('activity') : null;
     const knownViews = new Map([
       ['review', "o.state='pending' AND o.link_id IS NULL AND (r.utr IS NOT NULL OR EXISTS (SELECT 1 FROM payment_proofs p WHERE p.ref=o.ref))"],
       ['unpaid', "o.state='pending'"], ['paid', "o.state='paid'"],
-      ['basic', "o.product='summit'"], ['activities', "o.product<>'summit'"],
+      ['basic', "o.product='summit'"], ['activities', activity ? '1=1' : "o.product<>'summit'"],
       ['check-in', "o.product='summit' AND o.state='paid'"], ['all', '1=1'],
     ]);
     if (!knownViews.has(view)) throw new InputError('Choose a valid view.');
     const page = Math.min(10000, Math.max(1, Math.trunc(Number(url.searchParams.get('page'))) || 1));
-    const roster = view === 'check-in';
-    const activity = !roster ? url.searchParams.get('activity') : null;
     const limit = activity ? 50 : 25;
     if (activity && !activities.some(({ id }) => id === activity)) throw new InputError('Choose a valid activity.');
     const extra = checkin ? '' : ' OR instr(lower(a.email),?) OR instr(lower(o.ref),?) OR instr(lower(r.utr),?)';
