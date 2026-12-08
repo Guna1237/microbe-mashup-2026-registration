@@ -301,6 +301,10 @@ async function refreshView(requestedPage = page) {
     if (id !== ticket) return;
     if (requestedPage > result.pages) return refreshView(result.pages);
     page = result.page;
+    if (activityFilter) {
+      const label = result.total === 1 ? ' booking' : ' bookings';
+      byId('activity-filter-label').textContent = activityFilter.name + ' · ' + result.total + label;
+    }
     if (result.rows.length) byId('order-list').replaceChildren(...result.rows.map(renderOrder));
     else {
       const list = byId('order-list');

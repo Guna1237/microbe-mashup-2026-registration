@@ -147,9 +147,9 @@ export function createAdmin({ db, atomic, manual, accounts, demo, clientIp, allo
     ]);
     if (!knownViews.has(view)) throw new InputError('Choose a valid view.');
     const page = Math.min(10000, Math.max(1, Math.trunc(Number(url.searchParams.get('page'))) || 1));
-    const limit = 25;
     const roster = view === 'check-in';
     const activity = !roster ? url.searchParams.get('activity') : null;
+    const limit = activity ? 50 : 25;
     if (activity && !activities.some(({ id }) => id === activity)) throw new InputError('Choose a valid activity.');
     const extra = checkin ? '' : ' OR instr(lower(a.email),?) OR instr(lower(o.ref),?) OR instr(lower(r.utr),?)';
     const groupSearch = roster ? '' : ` OR EXISTS (
