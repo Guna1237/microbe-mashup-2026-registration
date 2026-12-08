@@ -6,6 +6,7 @@ const review = byId('review-dialog');
 const detailsDialog = byId('order-detail-dialog');
 let currentTab = 'orders';
 let page = 1;
+let paging = false;
 let ticket = 0;
 let paymentAction;
 let staffRole;
@@ -285,11 +286,11 @@ async function showOrderDetails(ref) {
   if (!detailsDialog.open) detailsDialog.showModal();
 }
 
-async function refreshView() {
+async function refreshView(requestedPage = page) {
   const id = ++ticket;
   const tab = currentTab;
   if (tab === 'orders') {
-    const data = new URLSearchParams({ view: filters.elements.view.value, q: filters.elements.q.value, page });
+    const data = new URLSearchParams({ view: filters.elements.view.value, q: filters.elements.q.value, page: requestedPage });
     byId('activity-filter').hidden = !activityFilter;
     if (activityFilter) {
       data.set('activity', activityFilter.id);
@@ -297,7 +298,8 @@ async function refreshView() {
     }
     const result = await api('orders?' + data);
     if (id !== ticket) return;
-    if (page > result.pages) { page = result.pages; return refreshView(); }
+    if (requestedPage > result.pages) return refreshView(result.pages);
+    page = result.page;
     if (result.rows.length) byId('order-list').replaceChildren(...result.rows.map(renderOrder));
     else empty(byId('order-list'), 'No orders match this view.');
     byId('page').textContent = 'Page ' + result.page + ' of ' + result.pages + ' · ' + result.total + ' orders';
@@ -454,8 +456,20 @@ document.querySelectorAll('[data-refresh]').forEach((button) => button.addEventL
 filters.addEventListener('submit', (event) => { event.preventDefault(); page = 1; guarded(refreshView)(); });
 filters.elements.view.addEventListener('change', () => { activityFilter = undefined; page = 1; guarded(refreshView)(); });
 byId('clear-activity-filter').addEventListener('click', guarded(() => { activityFilter = undefined; page = 1; return refreshView(); }));
-byId('prev').addEventListener('click', guarded(() => { page--; return refreshView(); }));
-byId('next').addEventListener('click', guarded(() => { page++; return refreshView(); }));
+async function turnPage(direction) {
+  if (paging) return;
+  paging = true;
+  setMessage('admin-message');
+  const before = page;
+  try {
+    await refreshView(before + direction);
+    if (page !== before && currentTab === 'orders') byId('orders-heading').focus();
+  } finally {
+    paging = false;
+  }
+}
+byId('prev').addEventListener('click', guarded(() => turnPage(-1)));
+byId('next').addEventListener('click', guarded(() => turnPage(1)));
 detailsDialog.addEventListener('close', () => {
   byId('order-detail-body').replaceChildren();
   setMessage('order-detail-message');

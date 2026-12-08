@@ -286,6 +286,11 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
     const audit = (await owner('admin/audit', 200)).data.entries;
     assert.ok(audit.some((entry) => entry.action === 'payment-verified' && entry.actor === 'reviewer'));
     assert.ok(audit.some((entry) => entry.action === 'check-in' && entry.actor === 'front-desk'));
+    const firstPage = (await owner('admin/orders?view=all&page=1', 200)).data;
+    const secondPage = (await owner('admin/orders?view=all&page=2', 200)).data;
+    assert.equal(secondPage.page, 2);
+    assert.equal(secondPage.rows.length, 25);
+    assert.ok(secondPage.rows.every(row => !firstPage.rows.some(first => first.ref === row.ref)));
     const roster = (await owner('admin/export', 200)).data;
     const ownerLogin = await guest('admin/login', 200, { user: 'event-owner', password: accounts['event-owner'] });
     const excel = await fetch(base + '/api/admin/export?format=xlsx',

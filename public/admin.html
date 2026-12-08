@@ -7,7 +7,7 @@
   <title>Organizer dashboard · Microbe Mashup ’26</title>
   <link rel="stylesheet" href="/assets/summit/site-css">
   <link rel="stylesheet" href="/assets/summit/admin-css">
-  <script type="module" src="/assets/summit/admin-script?v=bank-approval"></script>
+  <script type="module" src="/assets/summit/admin-script?v=orders-pagination"></script>
 </head>
 <body class="admin-body">
   <header class="mast">
@@ -54,7 +54,7 @@
         <button type="button" class="secondary" data-tab="audit">Activity log</button>
       </nav>
       <section id="orders" class="admin-card admin-view" aria-labelledby="orders-heading">
-        <header class="view-heading"><div><h2 id="orders-heading">Orders &amp; check-in</h2><p>Review UPI payments and check in verified attendees.</p></div></header>
+        <header class="view-heading"><div><h2 id="orders-heading" tabindex="-1">Orders &amp; check-in</h2><p>Review UPI payments and check in verified attendees.</p></div></header>
         <form class="filters" id="order-filters">
           <label class="field" id="view-filter">View <select name="view">
             <option value="review">Needs payment review</option>
@@ -74,7 +74,7 @@
         <div id="order-list" class="order-list" aria-live="polite"></div>
         <div class="pager">
           <button class="secondary" type="button" id="prev">Previous</button>
-          <span id="page"></span>
+          <span id="page" aria-live="polite"></span>
           <button class="secondary" type="button" id="next">Next</button>
         </div>
       </section>
