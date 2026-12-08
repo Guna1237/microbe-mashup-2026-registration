@@ -7,7 +7,7 @@
   <title>Organizer dashboard · Microbe Mashup ’26</title>
   <link rel="stylesheet" href="/assets/summit/site-css">
   <link rel="stylesheet" href="/assets/summit/admin-css">
-  <script type="module" src="/assets/summit/admin-script?v=orders-pagination"></script>
+  <script type="module" src="/assets/summit/admin-script?v=orders-default-view"></script>
 </head>
 <body class="admin-body">
   <header class="mast">
@@ -72,7 +72,7 @@
         </form>
         <div class="actions" id="activity-filter" hidden><span id="activity-filter-label"></span><button type="button" class="secondary" id="clear-activity-filter">Clear activity filter</button></div>
         <div id="order-list" class="order-list" aria-live="polite"></div>
-        <div class="pager">
+        <div class="pager" id="order-pager" hidden>
           <button class="secondary" type="button" id="prev">Previous</button>
           <span id="page" aria-live="polite"></span>
           <button class="secondary" type="button" id="next">Next</button>

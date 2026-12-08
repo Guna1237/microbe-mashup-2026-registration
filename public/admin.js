@@ -65,7 +65,7 @@ function showLogin(message = '') {
   byId('passphrase').focus();
 }
 
-async function refreshDashboard() {
+async function refreshDashboard({ initial = false } = {}) {
   const overview = await api('overview');
   byId('loading').hidden = true;
   byId('login-panel').hidden = true;
@@ -87,6 +87,7 @@ async function refreshDashboard() {
   const view = filters.elements.view;
   for (const option of view.options) option.hidden = payments && !['review', 'paid'].includes(option.value);
   if (payments && view.selectedOptions[0]?.hidden) view.value = 'review';
+  if (initial && !checkin && overview.review === 0) view.value = owner ? 'all' : 'paid';
   document.querySelector('[data-tab=orders]').textContent = payments ? 'Payments' : 'Orders & check-in';
   byId('orders-heading').textContent = payments ? 'Payment verification' : 'Orders & check-in';
   byId('orders-heading').nextElementSibling.textContent = payments
@@ -301,7 +302,21 @@ async function refreshView(requestedPage = page) {
     if (requestedPage > result.pages) return refreshView(result.pages);
     page = result.page;
     if (result.rows.length) byId('order-list').replaceChildren(...result.rows.map(renderOrder));
-    else empty(byId('order-list'), 'No orders match this view.');
+    else {
+      const list = byId('order-list');
+      const view = filters.elements.view;
+      empty(list, view.value === 'review' && !data.get('q') ? 'No payments need review.' : 'No orders match this view.');
+      if (view.value === 'review') {
+        list.append(action(staffRole === 'owner' ? 'Show all orders' : 'Show paid orders', () => {
+          view.value = staffRole === 'owner' ? 'all' : 'paid';
+          filters.elements.q.value = '';
+          activityFilter = undefined;
+          page = 1;
+          return refreshView();
+        }));
+      }
+    }
+    byId('order-pager').hidden = result.pages <= 1;
     byId('page').textContent = 'Page ' + result.page + ' of ' + result.pages + ' · ' + result.total + ' orders';
     byId('prev').disabled = page <= 1;
     byId('next').disabled = page >= result.pages;
@@ -440,7 +455,7 @@ byId('login-form').addEventListener('submit', async (event) => {
   try {
     await api('login', { user: event.target.elements.user.value, password: byId('passphrase').value });
     event.target.reset();
-    await refreshDashboard();
+    await refreshDashboard({ initial: true });
     await pickTab('orders');
   } catch (error) { showLogin(error.message); }
   finally { button.disabled = false; }
@@ -491,6 +506,6 @@ byId('review-form').addEventListener('submit', (event) => {
 });
 
 try {
-  await refreshDashboard();
+  await refreshDashboard({ initial: true });
   await pickTab('orders');
 } catch (error) { showLogin(error.status === 401 ? '' : error.message); }
