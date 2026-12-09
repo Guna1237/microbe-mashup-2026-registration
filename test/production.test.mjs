@@ -122,12 +122,18 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
     assert.throws(() => run(['server.mjs', 'preflight'], { ...env, PRICES_CONFIRMED: 'false' }));
     assert.throws(() => run(['server.mjs', 'preflight'], { ...env, STAFF_FILE: '', ADMIN_PASSWORD: 'shared-password-is-not-supported' }));
     assert.match(run(['server.mjs', 'preflight'], env), /Production settings and SQLite verified/);
+    writeFileSync(join(env.DATA_DIR, 'summit-itinerary.pdf'), brochureBytes);
     const base = await boot(env, (fn) => cleanup.push(fn));
     const guest = api(base);
     assert.equal((await guest('catalog', 200)).data.events.find(({ id }) => id === 'debate').closed, true);
     const publicRoutes = ['/basic-registration', '/activities', '/location', '/brochure'];
     for (const route of publicRoutes) assert.match(await (await fetch(base + route)).text(), /Registration Guidelines/);
     assert.equal((await guest('catalog', 200)).data.hasBrochure, true);
+    assert.equal((await guest('catalog', 200)).data.hasItinerary, true);
+    const itinerary = await fetch(base + '/summit-itinerary.pdf');
+    assert.equal(itinerary.status, 200);
+    assert.equal(itinerary.headers.get('content-disposition'), 'inline; filename="summit-itinerary.pdf"');
+    assert.deepEqual(Buffer.from(await itinerary.arrayBuffer()), brochureBytes);
     const documentUrl = base + '/brochure-document';
     const head = await fetch(documentUrl, { method: 'HEAD' });
     assert.equal(head.headers.get('content-type'), 'application/pdf');

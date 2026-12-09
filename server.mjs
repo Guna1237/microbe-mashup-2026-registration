@@ -108,6 +108,7 @@ const activityConfirmationEmail = mailAll || Boolean(whatsapp);
 const dir = resolve(demo ? env.DEMO_DATA_DIR || 'demo-data' : razorpayTest ? 'razorpay-test-data' : env.DATA_DIR || 'data');
 if (preflight && local) throw new Error('Set DEMO=0 and RAZORPAY_TEST=0 to run the production preflight.');
 const brochure = env.BROCHURE_FILE || new URL('./public/summit-brochure.pdf', import.meta.url);
+const itinerary = join(dir, 'summit-itinerary.pdf');
 if (env.BROCHURE_FILE && (!isAbsolute(env.BROCHURE_FILE) || !statSync(brochure, { throwIfNoEntry: false })?.isFile())) {
   throw new Error('BROCHURE_FILE must be an absolute path to the summit PDF.');
 }
@@ -869,9 +870,9 @@ const headers = {
   'x-content-type-options': 'nosniff',
   'content-security-policy': "default-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src https://maps.google.com https://www.google.com",
 };
-function serveBrochure(req, res) {
-  const { size } = statSync(brochure);
-  const headers = { 'content-type': 'application/pdf', 'content-disposition': 'inline; filename="summit-brochure.pdf"',
+function servePdf(req, res, file, filename) {
+  const { size } = statSync(file);
+  const headers = { 'content-type': 'application/pdf', 'content-disposition': 'inline; filename="' + filename + '"',
     'accept-ranges': 'bytes', 'cache-control': 'public, max-age=300' };
   if (req.method === 'HEAD') {
     res.writeHead(200, { ...headers, 'content-length': size });
@@ -890,7 +891,7 @@ function serveBrochure(req, res) {
     headers['content-range'] = 'bytes ' + start + '-' + end + '/' + size;
   }
   res.writeHead(range ? 206 : 200, { ...headers, 'content-length': end - start + 1 });
-  const stream = createReadStream(brochure, { start, end });
+  const stream = createReadStream(file, { start, end });
   stream.once('error', () => res.destroy());
   res.once('close', () => stream.destroy());
   stream.pipe(res);
@@ -953,11 +954,15 @@ const server = createServer({ requestTimeout: 25000, headersTimeout: 10000 }, as
       return res.end(qr);
     }
     if ((method === 'GET' || method === 'HEAD') && ['/brochure-document', '/summit-brochure.pdf'].includes(pathname) && existsSync(brochure)) {
-      return serveBrochure(req, res);
+      return servePdf(req, res, brochure, 'summit-brochure.pdf');
+    }
+    if ((method === 'GET' || method === 'HEAD') && pathname === '/summit-itinerary.pdf' && existsSync(itinerary)) {
+      return servePdf(req, res, itinerary, 'summit-itinerary.pdf');
     }
     if (method === 'GET' && pathname === '/api/catalog') {
       return json(res, 200, { demo, razorpayTest, manual, activityConfirmationEmail, basicFee, basicRates, batches, events, states, workshops,
-        hasBrochure: existsSync(brochure), activitiesOpen: isOpen('workshops'), summitOpen: isOpen('summit'), launchHold });
+        hasBrochure: existsSync(brochure), hasItinerary: existsSync(itinerary),
+        activitiesOpen: isOpen('workshops'), summitOpen: isOpen('summit'), launchHold });
     }
     if (method === 'POST' && pathname === '/api/register') {
       if (!allowRegistration(req)) {

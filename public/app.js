@@ -324,11 +324,12 @@ function showActivitySelection(id, state, version) {
 
 function showInfo(path) {
   if (path === '/brochure') {
-    show(title('Summit Brochure') + '<p class="intro">Microbe Mashup ’26 · 11–12 December 2026</p>' +
+    show(title(catalog.hasItinerary ? 'Brochure &amp; Itinerary' : 'Summit Brochure') + '<p class="intro">Microbe Mashup ’26 · 11–12 December 2026</p>' +
       (catalog.hasBrochure ? '<p>Check the registration checkout for current fees.</p>' :
         '<p>The official summit brochure will be added here when it’s available.</p>') +
       '<div class="actions"><a class="button secondary" href="/">Back to Home</a>' +
       (catalog.hasBrochure ? '<a class="button" href="/brochure-document" target="_blank" rel="noopener" aria-label="Open brochure PDF in a new tab">Open brochure PDF</a>' : '') +
+      (catalog.hasItinerary ? '<a class="button" href="/summit-itinerary.pdf" target="_blank" rel="noopener" aria-label="Open itinerary PDF in a new tab">Open itinerary PDF</a>' : '') +
       '</div>');
     return;
   }
@@ -537,7 +538,7 @@ async function route() {
   }
   const page = payment ? 'Payment status' : {
     '/basic-registration': 'Basic Registration', '/activities': 'Events & Workshops',
-    '/brochure': 'Summit Brochure', '/location': 'Location',
+    '/brochure': 'Brochure & Itinerary', '/location': 'Location',
   }[path];
   home.hidden = !!page;
   formArea.hidden = !page;
