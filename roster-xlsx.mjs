@@ -42,7 +42,7 @@ function zip(files) {
 export function rosterWorkbook(orders) {
   const columns = ['Registration ID', 'Name', 'Email', 'Phone', 'Batch or status', 'University, institution or college', 'Registration',
     'Order reference', 'Activities', 'Team', 'Payment status', 'Amount (INR)', 'UPI reference',
-    'Screenshot attached', 'Group payment', 'Payment verified (UTC)', 'Checked in (UTC)', 'Faculty designation'];
+    'Screenshot attached', 'Group payment', 'Payment verified (UTC)', 'Checked in (UTC)', 'Faculty designation', 'Meal preference'];
   const date = (timestamp) => timestamp ? new Date(timestamp).toISOString() : '';
   const rows = orders.map((order) => [
     order.attendeeId, order.name, order.email, order.details?.phone, order.batch, order.details?.college,
@@ -51,7 +51,7 @@ export function rosterWorkbook(orders) {
       [name, team.leaderId || team.name, team.side, ...(team.memberIds || [])].filter(Boolean).join(' · ')).join(' / '),
     order.state, order.amount, order.utr, order.hasProof ? 'Yes' : 'No',
     order.coveredByGroupPayment ? 'Covered by group leader' : order.members.length ? 'Group leader' : '',
-    date(order.paidAt), date(order.checkedInAt), order.details?.designation,
+    date(order.paidAt), date(order.checkedInAt), order.details?.designation, order.details?.meal,
   ]);
   const sheet = [columns, ...rows].map((row, index) => '<row r="' + (index + 1) + '">' + row.map((value) =>
     typeof value === 'number' ? '<c><v>' + value + '</v></c>' :
@@ -73,7 +73,7 @@ export function rosterWorkbook(orders) {
       '/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
     'xl/worksheets/sheet1.xml': '<worksheet xmlns="' + main + '"><sheetViews><sheetView workbookViewId="0">' +
       '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
-      '<cols><col min="1" max="18" width="23" customWidth="1"/></cols><sheetData>' + sheet + '</sheetData>' +
-      '<autoFilter ref="A1:R' + (rows.length + 1) + '"/></worksheet>',
+      '<cols><col min="1" max="' + columns.length + '" width="23" customWidth="1"/></cols><sheetData>' + sheet + '</sheetData>' +
+      '<autoFilter ref="A1:S' + (rows.length + 1) + '"/></worksheet>',
   });
 }
