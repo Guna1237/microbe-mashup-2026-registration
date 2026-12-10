@@ -334,6 +334,7 @@ function normalizeUtr(value) {
 }
 
 const proofLimit = 3 * 1024 * 1024;
+const jpegEnd = Buffer.from([0xff, 0xd9]);
 
 function readProof(value) {
   if (typeof value !== 'string' || !value) throw new InputError('Upload a screenshot of your UPI payment.');
@@ -343,7 +344,7 @@ function readProof(value) {
   if (image.length >= 24 && image.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' &&
       image.toString('ascii', 12, 16) === 'IHDR') return { mime: 'image/png', image };
   if (image.length >= 12 && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff &&
-      image.at(-2) === 0xff && image.at(-1) === 0xd9) return { mime: 'image/jpeg', image };
+      image.lastIndexOf(jpegEnd) >= 10) return { mime: 'image/jpeg', image };
   if (image.length >= 20 && image.toString('ascii', 0, 4) === 'RIFF' &&
       image.toString('ascii', 8, 12) === 'WEBP') return { mime: 'image/webp', image };
   throw new InputError('Upload a JPG, PNG or WebP screenshot.');

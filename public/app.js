@@ -13,8 +13,12 @@ async function api(route, { method = 'GET', token, body } = {}) {
   if (token) headers.authorization = 'Bearer ' + token;
   if (body) headers['content-type'] = 'application/json';
   const response = await fetch('/api/' + route, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Please try again.');
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(data?.error || (response.status === 413 ?
+      'The upload was too large. Crop the screenshot and try again.' : 'The server could not complete the request. Please try again.'));
+  }
+  if (!data) throw new Error('The server returned an incomplete response. Please try again.');
   return data;
 }
 
@@ -423,7 +427,7 @@ async function showPayment(token, version) {
       const order = await api('payment', { method: 'POST', token });
       if (version !== generation) return;
       render(order);
-      message(manual && order.state === 'pending' ? 'Payment is still pending.' : '');
+      if (manual) message(order.state === 'pending' ? 'Payment is still pending.' : '');
       if (order.state === 'pending') timer = setTimeout(refresh, 15000);
     } catch (error) {
       if (version !== generation) return;
@@ -434,6 +438,40 @@ async function showPayment(token, version) {
   const initial = await api('payment', { token });
   render(initial);
   if (initial.state === 'pending') await refresh();
+}
+
+async function prepareScreenshot(file) {
+  if (!file?.size || file.size > 25 * 1024 * 1024) throw new Error('Choose a screenshot up to 25 MB.');
+  const uploadTarget = 768 * 1024;
+  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const signature = (offset, ...expected) => expected.every((value, index) => bytes[offset + index] === value);
+  const accepted = signature(0, 255, 216, 255) || signature(0, 137, 80, 78, 71, 13, 10, 26, 10) ||
+    (signature(0, 82, 73, 70, 70) && signature(8, 87, 69, 66, 80));
+  if (accepted && file.size <= uploadTarget) return file;
+
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d', { alpha: false });
+    for (const [edge, quality] of [[1800, 0.88], [1500, 0.82], [1200, 0.75]]) {
+      const scale = Math.min(1, edge / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (blob?.type === 'image/jpeg' && blob.size <= uploadTarget) return blob;
+    }
+  } catch {
+    throw new Error('This device could not open that image. Take a new screenshot and select it as JPG or PNG.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  throw new Error('This image is too large to send. Crop it around the payment details and try again.');
 }
 
 function showManualPayment(order, actions, token, version, render) {
@@ -447,9 +485,10 @@ function showManualPayment(order, actions, token, version, render) {
         <input name="utr" required maxlength="30" autocomplete="off" spellcheck="false">
       </label>
       <label class="field"><span>Payment screenshot</span>
-        <input name="screenshot" type="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="proof-help">
-        <small id="proof-help">JPG, PNG or WebP, up to 3 MB. Show the paid amount and recipient.</small>
+        <input name="screenshot" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" required aria-describedby="proof-help proof-status">
+        <small id="proof-help">Choose an image up to 25 MB. Large images are resized automatically. Show the paid amount and recipient.</small>
       </label>
+      <p id="proof-status" class="hint" role="status" hidden></p>
       <div class="actions"><button type="submit"></button></div>
     </form>`;
   actions.before(panel);
@@ -496,26 +535,44 @@ function showManualPayment(order, actions, token, version, render) {
   const form = panel.querySelector('form');
   form.elements.utr.value = order.utr || '';
   const button = form.querySelector('button');
-  button.textContent = order.utr || order.hasPaymentProof ? 'Update payment proof' : 'Submit for verification';
+  const buttonLabel = order.utr || order.hasPaymentProof ? 'Update payment proof' : 'Submit for verification';
+  const status = form.querySelector('#proof-status');
+  button.textContent = buttonLabel;
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (button.disabled) return;
+    const fileInput = form.elements.screenshot;
+    const file = fileInput.files[0];
+    const utr = form.elements.utr.value;
+    message();
     button.disabled = true;
+    fileInput.disabled = true;
+    status.hidden = false;
+    status.textContent = 'Preparing your screenshot…';
+    button.textContent = 'Uploading…';
     try {
-      const file = form.elements.screenshot.files[0];
-      if (!file || file.size > 3 * 1024 * 1024) throw new Error('Choose a payment screenshot up to 3 MB.');
+      const image = await prepareScreenshot(file);
       const screenshot = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.addEventListener('load', () => resolve(String(reader.result).split(',')[1]), { once: true });
         reader.addEventListener('error', () => reject(new Error('Could not read the screenshot. Choose the file again.')), { once: true });
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(image);
       });
-      const data = await api('payment/reference', { method: 'POST', token, body: { utr: form.elements.utr.value, screenshot } });
+      status.textContent = 'Sending your screenshot for verification…';
+      const data = await api('payment/reference', { method: 'POST', token, body: { utr, screenshot } });
       if (version === generation) {
+        fileInput.value = '';
+        status.hidden = true;
+        status.textContent = '';
         render(data);
         message('Payment proof received. Verification pending.');
       }
-    } catch (error) { if (version === generation) message(error.message); }
-    finally { button.disabled = false; }
+    } catch (error) {
+      if (version === generation) status.textContent = error.message;
+    } finally {
+      fileInput.disabled = button.disabled = false;
+      button.textContent = buttonLabel;
+    }
   });
 }
 
