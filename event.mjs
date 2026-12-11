@@ -1,4 +1,5 @@
 const env = process.env;
+const closedActivities = new Set((env.CLOSED_ACTIVITIES ?? 'quiz,ipc,antibiotic,beyond').split(',').map((id) => id.trim()));
 function fee(name, fallback) {
   const value = Number(env[name] || fallback);
   if (!Number.isSafeInteger(value) || value < 1 || value > 1000000) {
@@ -27,7 +28,7 @@ export const batches = [
 ];
 
 export const events = [
-  { id: 'quiz', name: 'Quiz', category: 'Team competition', fee: 250, teamSize: 3 },
+  { id: 'quiz', name: 'Quiz', category: 'Team competition', fee: 250, teamSize: 3, closed: closedActivities.has('quiz') },
   { id: 'debate', name: 'Debate', category: 'Team competition', description: 'One booking for both speakers', fee: 500,
     teamSize: 2, sides: ['FOR', 'AGAINST'], closed: env.DEBATE_OPEN === '0' },
   { id: 'spell', name: 'Spell Bee', category: 'Active', fee: 250 },
@@ -41,7 +42,7 @@ export const workshops = [
   { id: 'ipc', name: 'IPC in Action', description: 'Simulated ICU training', fee: fee('IPC_FEE', 2500) },
   { id: 'antibiotic', name: 'Antibiotic IQ', description: 'Know the Bug, Nail the Drug', fee: fee('ANTIBIOTIC_FEE', 2200) },
   { id: 'beyond', name: 'Beyond the White Coat', description: 'An experiential workshop for medical students', fee: fee('BEYOND_FEE', 3000) },
-];
+].map((workshop) => ({ ...workshop, closed: closedActivities.has(workshop.id) }));
 
 export const states = [
   'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar',

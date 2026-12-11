@@ -111,7 +111,7 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
       accounts[user] = password;
     }
     const env = {
-      ...process.env, DEBATE_OPEN: '0', DEMO: '0', RAZORPAY_TEST: '0', MAIL_PAUSED: '1', TRUST_LOOPBACK_PROXY: '1',
+      ...process.env, DEBATE_OPEN: '0', CLOSED_ACTIVITIES: 'quiz,antibiotic,beyond', DEMO: '0', RAZORPAY_TEST: '0', MAIL_PAUSED: '1', TRUST_LOOPBACK_PROXY: '1',
       LAUNCH_HOLD: '0', MASHUP_ENV_FILE: '', MASHUP_PUBLIC_URL: '',
       PRICES_CONFIRMED: 'true', STAFF_FILE: staffFile, PUBLIC_URL: origin, PUBLIC_URL_ALIASES: alias, DATA_DIR: join(root, 'live'),
       BASIC_FEE: '800', IPC_FEE: '2500', ANTIBIOTIC_FEE: '2200', BEYOND_FEE: '3000',
@@ -126,6 +126,7 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
     const base = await boot(env, (fn) => cleanup.push(fn));
     const guest = api(base);
     assert.equal((await guest('catalog', 200)).data.events.find(({ id }) => id === 'debate').closed, true);
+    assert.equal((await guest('catalog', 200)).data.events.find(({ id }) => id === 'quiz').closed, true);
     const publicRoutes = ['/basic-registration', '/activities', '/location', '/brochure'];
     for (const route of publicRoutes) assert.match(await (await fetch(base + route)).text(), /Registration Guidelines/);
     assert.equal((await guest('catalog', 200)).data.hasBrochure, true);
@@ -270,6 +271,8 @@ test('production roles, 525 registrations, full UPI flow, rate limits, backup an
     await finance('admin/check-in', 403, { ref, checkedIn: true });
     await frontDesk('admin/check-in', 200, { ref, checkedIn: true });
     const ws = api(base, { token: paid.workshopToken });
+    await ws('activities', 400, { items: ['antibiotic'], registrationId: paid.participantId });
+    await ws('activities', 400, { items: ['beyond'], registrationId: paid.participantId });
     await owner('admin/controls', 200, { name: 'workshops', open: false });
     await ws('activities', 400, { items: ['ipc'], registrationId: paid.participantId });
     await owner('admin/controls', 200, { name: 'workshops', open: true });
@@ -379,7 +382,7 @@ test('group passes issue individual IDs and activity checkout uses the correct i
   const root = mkdtempSync(join(tmpdir(), 'mashup-group-'));
   let stop;
   try {
-    const env = { ...process.env, DEBATE_OPEN: '1', DEMO: '1', RAZORPAY_TEST: '0', PAYMENT_MODE: 'manual',
+    const env = { ...process.env, DEBATE_OPEN: '1', CLOSED_ACTIVITIES: '', DEMO: '1', RAZORPAY_TEST: '0', PAYMENT_MODE: 'manual',
       JOB_MODE: 'cron', DEMO_DATA_DIR: root, STAFF_FILE: '', ADMIN_PASSWORD: '',
       MAIL_PAUSED: '0', MAIL_NOTICES: 'essential', WHATSAPP_URL: 'https://chat.whatsapp.com/ExampleTestInvite', LAUNCH_HOLD: '0', MASHUP_ENV_FILE: '',
     };

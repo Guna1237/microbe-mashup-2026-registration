@@ -270,6 +270,7 @@ function showActivitySelection(id, state, version) {
     ...teamBookings.map(({ activity }) => activity)]);
   const selectable = (item) => !reserved.has(item.id);
   function options(group) {
+    if (group.every((item) => item.closed)) return '<p class="hint">Registration is closed.</p>';
     return group.filter((item) => !item.closed && selectable(item)).map((item) => `
       <label class="option activity-option">
         <input type="checkbox" name="items" value="${item.id}">
@@ -284,19 +285,24 @@ function showActivitySelection(id, state, version) {
       '<li><span>' + itemById(activity).name + ' · ' + side + '</span><strong>' +
       (state === 'paid' ? 'Confirmed' : 'Awaiting team payment') + '</strong></li>').join('');
   const legacy = state.legacy.map((item) => itemById(item)?.name).filter(Boolean);
+  const workshopsClosed = catalog.workshops.every((item) => item.closed);
+  const quizClosed = catalog.events.some((item) => item.id === 'quiz' && item.closed);
+  const canBook = !workshopsClosed || (eligible && catalog.events.some((item) => !item.closed));
   show(title('Events &amp; Workshops') +
     '<p class="intro">Registration <strong>' + id + '</strong> is confirmed. Choose your activities and review the total before paying.</p>' +
     (orders || legacy.length ? '<section class="block"><h3>Your activity bookings</h3><ul class="review-charges">' + orders +
       (legacy.length ? '<li><span>' + legacy.join(', ') + '</span><strong>Confirmed</strong></li>' : '') + '</ul></section>' : '') +
-    (state.activitiesOpen ? `
+    (state.activitiesOpen && canBook ? `
       <form id="activities-form">
         ${eligible ? `<section class="block"><h3>Events</h3><div class="options">${options(catalog.events)}</div></section>` :
           '<p class="journey-note">You’re eligible for workshop bookings. Events are open to 2k22 through 2k26 MBBS.</p>'}
+        ${eligible && quizClosed ? '<p class="hint">Quiz registration is closed.</p>' : ''}
         ${teamEvents.map(teamFields).join('')}
         <section class="block"><h3>Workshops</h3><div class="options">${options(catalog.workshops)}</div></section>
         <div class="paybar"><div class="total"><span>Activity total</span><strong id="activities-total" aria-live="polite">${money(0)}</strong></div>
           <button type="submit" id="activities-next" disabled>Continue to payment</button></div>
-      </form>` : '<p class="journey-note">New activity bookings are paused. Existing payments can still be completed.</p>'));
+      </form>` : '<p class="journey-note">' + (state.activitiesOpen ? 'New workshop bookings are closed.' : 'New activity bookings are paused.') +
+      ' Existing payments can still be completed.</p>'));
   const form = document.querySelector('#activities-form');
   if (!form) return;
   const selected = () => new FormData(form).getAll('items');
